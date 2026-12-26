@@ -1,6 +1,8 @@
 package com.example.balaji_earthmovers.ui.screens
 
 import android.content.Intent
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,12 +38,14 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.DriveEta
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Warning
@@ -97,6 +101,7 @@ import com.example.balaji_earthmovers.ui.theme.ExpenseRed
 import com.example.balaji_earthmovers.ui.theme.InfoBlue
 import com.example.balaji_earthmovers.ui.theme.ProfitGreen
 import com.example.balaji_earthmovers.ui.util.CustomerShareUtils
+import com.example.balaji_earthmovers.ui.util.DatePickerField
 import com.example.balaji_earthmovers.ui.util.EntityAvatar
 import com.example.balaji_earthmovers.ui.util.LocalStrings
 import com.example.balaji_earthmovers.ui.viewmodel.BalajiViewModel
@@ -926,6 +931,7 @@ fun VehicleFormDialog(
     var model by remember { mutableStateOf(vehicleToEdit?.model ?: "") }
     var workedHours by remember { mutableStateOf(vehicleToEdit?.workedHours?.toString() ?: "0.0") }
     var imageUri by remember { mutableStateOf(vehicleToEdit?.imageUri) }
+    var purchaseDate by remember { mutableStateOf(vehicleToEdit?.purchaseDate ?: System.currentTimeMillis()) }
 
     val imagePickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         uri?.let {
@@ -1058,6 +1064,13 @@ fun VehicleFormDialog(
                     }
                 }
 
+                DatePickerField(
+                    label = "Purchase Date",
+                    dateMillis = purchaseDate,
+                    onDateSelected = { purchaseDate = it },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
                 // Vehicle Name with preset dropdown
                 ExposedDropdownMenuBox(
                     expanded = nameDropdownExpanded,
@@ -1173,7 +1186,7 @@ fun VehicleFormDialog(
                             model = model.trim(),
                             workedHours = hrs,
                             lastServiceHours = hrs,
-                            purchaseDate = System.currentTimeMillis(),
+                            purchaseDate = purchaseDate,
                             imageUri = imageUri
                         )
                         viewModel.submitVehicle(newV) { onDismiss() }
@@ -1183,6 +1196,7 @@ fun VehicleFormDialog(
                             vehicleNumber = number.trim().uppercase(),
                             model = model.trim(),
                             workedHours = hrs,
+                            purchaseDate = purchaseDate,
                             imageUri = imageUri
                         )
                         viewModel.editVehicle(updated) { onDismiss() }
@@ -1208,6 +1222,7 @@ fun EditWorkDialog(
     viewModel: BalajiViewModel,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     val work = workDetails.work
     var workName by remember { mutableStateOf(work.workName) }
     var isFixedAmount by remember { mutableStateOf(work.totalTimeHours <= 0.0 || work.hourlyRate <= 0.0) }
@@ -1216,6 +1231,88 @@ fun EditWorkDialog(
     var hourlyRate by remember { mutableStateOf(if (work.hourlyRate > 0.0) work.hourlyRate.toString() else "") }
     var finalSettledAmount by remember { mutableStateOf(work.finalSettledAmount?.toString() ?: "") }
     var location by remember { mutableStateOf(work.location) }
+    var workDate by remember { mutableStateOf(work.date) }
+    var startTime by remember { mutableStateOf(work.startTime) }
+    var endTime by remember { mutableStateOf(work.endTime) }
+
+    val dateFormat = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
+    val timeFormat = remember { SimpleDateFormat("hh:mm a", Locale.getDefault()) }
+
+    fun combineSelectedDate(selectedDateMillis: Long, start: Long, end: Long): Pair<Long, Pair<Long, Long>> {
+        val dateCal = Calendar.getInstance().apply { timeInMillis = selectedDateMillis }
+        val startCal = Calendar.getInstance().apply { timeInMillis = start }
+        val endCal = Calendar.getInstance().apply { timeInMillis = end }
+        val year = dateCal.get(Calendar.YEAR)
+        val month = dateCal.get(Calendar.MONTH)
+        val day = dateCal.get(Calendar.DAY_OF_MONTH)
+        startCal.set(year, month, day)
+        endCal.set(year, month, day)
+        dateCal.set(Calendar.HOUR_OF_DAY, 0)
+        dateCal.set(Calendar.MINUTE, 0)
+        dateCal.set(Calendar.SECOND, 0)
+        dateCal.set(Calendar.MILLISECOND, 0)
+        return dateCal.timeInMillis to (startCal.timeInMillis to endCal.timeInMillis)
+    }
+
+    fun showDatePicker() {
+        val initial = Calendar.getInstance().apply { timeInMillis = workDate }
+        DatePickerDialog(
+            context,
+            { _, year, month, dayOfMonth ->
+                val selected = Calendar.getInstance().apply {
+                    set(year, month, dayOfMonth, 0, 0, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                val combined = combineSelectedDate(selected, startTime, endTime)
+                workDate = combined.first
+                startTime = combined.second.first
+                endTime = combined.second.second
+            },
+            initial.get(Calendar.YEAR),
+            initial.get(Calendar.MONTH),
+            initial.get(Calendar.DAY_OF_MONTH)
+        ).show()
+    }
+
+    fun showStartTimePicker() {
+        val initial = Calendar.getInstance().apply { timeInMillis = startTime }
+        TimePickerDialog(
+            context,
+            { _, hour, minute ->
+                val selected = Calendar.getInstance().apply {
+                    timeInMillis = startTime
+                    set(Calendar.HOUR_OF_DAY, hour)
+                    set(Calendar.MINUTE, minute)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                startTime = selected
+            },
+            initial.get(Calendar.HOUR_OF_DAY),
+            initial.get(Calendar.MINUTE),
+            false
+        ).show()
+    }
+
+    fun showEndTimePicker() {
+        val initial = Calendar.getInstance().apply { timeInMillis = endTime }
+        TimePickerDialog(
+            context,
+            { _, hour, minute ->
+                val selected = Calendar.getInstance().apply {
+                    timeInMillis = endTime
+                    set(Calendar.HOUR_OF_DAY, hour)
+                    set(Calendar.MINUTE, minute)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                endTime = selected
+            },
+            initial.get(Calendar.HOUR_OF_DAY),
+            initial.get(Calendar.MINUTE),
+            false
+        ).show()
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1246,6 +1343,44 @@ fun EditWorkDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                Text(
+                    "Work Date & Time",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+
+                OutlinedButton(
+                    onClick = { showDatePicker() },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(dateFormat.format(Date(workDate)))
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { showStartTimePicker() },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Start ${timeFormat.format(Date(startTime))}")
+                    }
+
+                    OutlinedButton(
+                        onClick = { showEndTimePicker() },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("End ${timeFormat.format(Date(endTime))}")
+                    }
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1347,6 +1482,9 @@ fun EditWorkDialog(
                     val effective = finalVal ?: calc
                     val updated = work.copy(
                         workName = workName.trim(),
+                        date = workDate,
+                        startTime = startTime,
+                        endTime = endTime,
                         totalTimeHours = h,
                         hourlyRate = if (isFixedAmount) 0.0 else r,
                         totalWorkAmount = effective,

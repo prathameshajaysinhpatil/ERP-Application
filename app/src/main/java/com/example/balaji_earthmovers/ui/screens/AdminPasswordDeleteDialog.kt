@@ -1,5 +1,4 @@
 package com.example.balaji_earthmovers.ui.screens
-
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -347,3 +346,4 @@ fun ClearAllDataDialog(
         )
     }
 }
+    

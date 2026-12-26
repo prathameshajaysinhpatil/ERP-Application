@@ -1,0 +1,94 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Build fresh debug APK",
+			"type": "shell",
+			"command": "cmd.exe",
+			"args": [
+				"/d",
+				"/c",
+				"gradlew.bat assembleDebug --no-daemon && if not exist apk\\debug mkdir apk\\debug && copy /y app\\build\\outputs\\apk\\debug\\app-debug.apk apk\\debug\\app-debug.apk"
+			],
+			"isBackground": false,
+			"problemMatcher": [
+				"$gcc"
+			],
+			"group": "build"
+		},
+		{
+			"label": "Build fresh debug APK with JDK",
+			"type": "shell",
+			"command": "cmd.exe",
+			"args": [
+				"/d",
+				"/c",
+				"set \"JAVA_HOME=C:\\Users\\prath\\.jdks\\jbr-21.0.11\" && set \"PATH=%JAVA_HOME%\\bin;%PATH%\" && gradlew.bat assembleDebug --no-daemon && if not exist apk\\debug mkdir apk\\debug && copy /y app\\build\\outputs\\apk\\debug\\app-debug.apk apk\\debug\\app-debug.apk"
+			],
+			"isBackground": false,
+			"problemMatcher": [
+				"$gcc"
+			],
+			"group": "build"
+		},
+		{
+			"label": "Install Android SDK command line tools",
+			"type": "shell",
+			"command": "cmd.exe",
+			"args": [
+				"/d",
+				"/c",
+				"if not exist C:\\Android\\Sdk mkdir C:\\Android\\Sdk && if not exist C:\\Android\\Sdk\\cmdline-tools mkdir C:\\Android\\Sdk\\cmdline-tools && curl.exe -L --fail -o C:\\Android\\commandlinetools.zip https://dl.google.com/android/repository/commandlinetools-win-11076708_latest.zip && tar -xf C:\\Android\\commandlinetools.zip -C C:\\Android\\Sdk\\cmdline-tools && if exist C:\\Android\\Sdk\\cmdline-tools\\latest rmdir /s /q C:\\Android\\Sdk\\cmdline-tools\\latest && move C:\\Android\\Sdk\\cmdline-tools\\cmdline-tools C:\\Android\\Sdk\\cmdline-tools\\latest"
+			],
+			"isBackground": false
+		},
+		{
+			"label": "Install Android SDK packages",
+			"type": "shell",
+			"command": "cmd.exe",
+			"args": [
+				"/d",
+				"/c",
+				"set \"JAVA_HOME=C:\\Users\\prath\\.jdks\\jbr-21.0.11\" && set \"ANDROID_HOME=C:\\Android\\Sdk\" && set \"ANDROID_SDK_ROOT=C:\\Android\\Sdk\" && (for /l %i in (1,1,20) do @echo y) | C:\\Android\\Sdk\\cmdline-tools\\latest\\bin\\sdkmanager.bat --licenses && C:\\Android\\Sdk\\cmdline-tools\\latest\\bin\\sdkmanager.bat \"platform-tools\" \"platforms;android-37\" \"build-tools;36.0.0\""
+			],
+			"isBackground": false
+		},
+		{
+			"label": "Arrange SDK tools and install packages",
+			"type": "shell",
+			"command": "cmd.exe",
+			"args": [
+				"/d",
+				"/c",
+				"mkdir C:\\Android\\Sdk\\cmdline-tools\\latest && xcopy C:\\Android\\Sdk\\cmdline-tools\\cmdline-tools\\* C:\\Android\\Sdk\\cmdline-tools\\latest\\ /E /I /Y && set \"JAVA_HOME=C:\\Users\\prath\\.jdks\\jbr-21.0.11\" && set \"ANDROID_HOME=C:\\Android\\Sdk\" && set \"ANDROID_SDK_ROOT=C:\\Android\\Sdk\" && (for /l %i in (1,1,20) do @echo y) | C:\\Android\\Sdk\\cmdline-tools\\latest\\bin\\sdkmanager.bat --licenses && C:\\Android\\Sdk\\cmdline-tools\\latest\\bin\\sdkmanager.bat \"platform-tools\" \"platforms;android-37\" \"build-tools;36.0.0\""
+			],
+			"isBackground": false
+		},
+		{
+			"label": "Accept SDK licenses and install Android 36",
+			"type": "shell",
+			"command": "cmd.exe",
+			"args": [
+				"/d",
+				"/c",
+				"set \"JAVA_HOME=C:\\Users\\prath\\.jdks\\jbr-21.0.11\" && set \"ANDROID_HOME=C:\\Android\\Sdk\" && set \"ANDROID_SDK_ROOT=C:\\Android\\Sdk\" && (for /l %i in (1,1,20) do @echo y) > C:\\Android\\sdk-answers.txt && C:\\Android\\Sdk\\cmdline-tools\\latest\\bin\\sdkmanager.bat --licenses < C:\\Android\\sdk-answers.txt && C:\\Android\\Sdk\\cmdline-tools\\latest\\bin\\sdkmanager.bat \"platform-tools\" \"platforms;android-36\" \"build-tools;36.0.0\""
+			],
+			"isBackground": false
+		},
+		{
+			"label": "Build and publish fresh Android 36 APK",
+			"type": "shell",
+			"command": "cmd.exe",
+			"args": [
+				"/d",
+				"/c",
+				"set \"JAVA_HOME=C:\\Users\\prath\\.jdks\\jbr-21.0.11\" && set \"PATH=%JAVA_HOME%\\bin;%PATH%\" && set \"ANDROID_HOME=C:\\Android\\Sdk\" && set \"ANDROID_SDK_ROOT=C:\\Android\\Sdk\" && gradlew.bat assembleDebug --no-daemon && mkdir apk\\debug 2>nul && copy /y app\\build\\outputs\\apk\\debug\\app-debug.apk apk\\debug\\app-debug.apk"
+			],
+			"isBackground": false,
+			"problemMatcher": [
+				"$gcc"
+			],
+			"group": "build"
+		}
+	]
+}

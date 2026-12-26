@@ -72,6 +72,7 @@ import com.example.balaji_earthmovers.data.security.CryptoManager
 import com.example.balaji_earthmovers.ui.theme.AmberPrimary
 import com.example.balaji_earthmovers.ui.theme.InfoBlue
 import com.example.balaji_earthmovers.ui.theme.ProfitGreen
+import com.example.balaji_earthmovers.ui.util.DatePickerField
 import com.example.balaji_earthmovers.ui.viewmodel.BalajiViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -365,6 +366,7 @@ fun DriverPayoutDialog(
 ) {
     val formState by viewModel.driverPayoutFormState.collectAsState()
     var typeExpanded by remember { mutableStateOf(false) }
+    var payoutDate by remember { mutableStateOf(System.currentTimeMillis()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -385,6 +387,13 @@ fun DriverPayoutDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                DatePickerField(
+                    label = "Payout Date",
+                    dateMillis = payoutDate,
+                    onDateSelected = { payoutDate = it },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
                 // Transaction Type Dropdown
                 ExposedDropdownMenuBox(
                     expanded = typeExpanded,
@@ -439,7 +448,7 @@ fun DriverPayoutDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    viewModel.submitDriverPayout(driver.id) {
+                    viewModel.submitDriverPayout(driver.id, dateMillis = payoutDate) {
                         onDismiss()
                     }
                 },

@@ -65,11 +65,13 @@ import com.example.balaji_earthmovers.data.local.entity.PaymentMode
 import com.example.balaji_earthmovers.ui.theme.ExpenseRed
 import com.example.balaji_earthmovers.ui.theme.ProfitGreen
 import com.example.balaji_earthmovers.ui.viewmodel.BalajiViewModel
+import com.example.balaji_earthmovers.ui.util.DatePickerField
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkEntryDialog(
     viewModel: BalajiViewModel,
+    initialDateMillis: Long = System.currentTimeMillis(),
     onDismiss: () -> Unit
 ) {
     val formState by viewModel.workFormState.collectAsState()
@@ -83,6 +85,7 @@ fun WorkEntryDialog(
     var paymentModeExpanded by remember { mutableStateOf(false) }
 
     var showOcrScanner by remember { mutableStateOf(false) }
+    var workDate by remember(initialDateMillis) { mutableStateOf(initialDateMillis) }
 
     var currentSpeechTarget by remember { mutableStateOf<String?>(null) }
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -271,6 +274,13 @@ fun WorkEntryDialog(
                     "Assign vehicle, driver & customer. Enter hours/rate or fixed amount and the exact payment received.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                DatePickerField(
+                    label = "Work Date",
+                    dateMillis = workDate,
+                    onDateSelected = { workDate = it },
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 // Work Name
@@ -681,7 +691,7 @@ fun WorkEntryDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    viewModel.submitWorkEntry {
+                    viewModel.submitWorkEntry(dateMillis = workDate) {
                         onDismiss()
                     }
                 },

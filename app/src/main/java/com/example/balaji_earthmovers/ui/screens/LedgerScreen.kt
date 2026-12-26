@@ -73,6 +73,7 @@ import com.example.balaji_earthmovers.data.local.entity.PaymentMode
 import com.example.balaji_earthmovers.ui.theme.ExpenseRed
 import com.example.balaji_earthmovers.ui.theme.ProfitGreen
 import com.example.balaji_earthmovers.ui.util.LocalStrings
+import com.example.balaji_earthmovers.ui.util.DatePickerField
 import com.example.balaji_earthmovers.ui.viewmodel.BalajiViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -864,6 +865,7 @@ fun AddExpenseDialog(
     var typeExpanded by remember { mutableStateOf(false) }
     var driverExpanded by remember { mutableStateOf(false) }
     var vehicleExpanded by remember { mutableStateOf(false) }
+    var expenseDate by remember { mutableStateOf(System.currentTimeMillis()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -882,6 +884,13 @@ fun AddExpenseDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                DatePickerField(
+                    label = "Expense Date",
+                    dateMillis = expenseDate,
+                    onDateSelected = { expenseDate = it },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
                 // Expense Name
                 OutlinedTextField(
                     value = formState.expenseName,
@@ -1018,7 +1027,7 @@ fun AddExpenseDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    viewModel.submitExpense {
+                    viewModel.submitExpense(dateMillis = expenseDate) {
                         onDismiss()
                     }
                 },
@@ -1046,6 +1055,7 @@ fun AddIncomePaymentDialog(
 
     var customerExpanded by remember { mutableStateOf(false) }
     var modeExpanded by remember { mutableStateOf(false) }
+    var paymentDate by remember { mutableStateOf(System.currentTimeMillis()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1064,6 +1074,13 @@ fun AddIncomePaymentDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                DatePickerField(
+                    label = "Payment Date",
+                    dateMillis = paymentDate,
+                    onDateSelected = { paymentDate = it },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
                 ExposedDropdownMenuBox(
                     expanded = customerExpanded,
                     onExpandedChange = { customerExpanded = it }
@@ -1146,7 +1163,7 @@ fun AddIncomePaymentDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    viewModel.submitCustomerPayment {
+                    viewModel.submitCustomerPayment(dateMillis = paymentDate) {
                         onDismiss()
                     }
                 },

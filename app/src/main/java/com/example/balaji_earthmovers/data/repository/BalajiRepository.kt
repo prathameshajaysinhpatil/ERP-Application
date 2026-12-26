@@ -90,6 +90,7 @@ class BalajiRepository(private val database: AppDatabase) {
 
     // --- CUSTOMERS & RECEIVABLES AGING ---
     val allCustomers: Flow<List<CustomerEntity>> = customerDao.getAllCustomers()
+    val allDriverTransactions: Flow<List<DriverTransactionEntity>> = driverDao.getAllDriverTransactions()
     val totalPendingReceivables: Flow<Double> = customerDao.getTotalPendingReceivables()
 
     fun getCustomerWithHistory(customerId: String): Flow<CustomerWithHistory?> =
@@ -223,7 +224,7 @@ class BalajiRepository(private val database: AppDatabase) {
     }
 
     suspend fun updateWork(work: WorkEntity) {
-        workDao.updateWork(work)
+        workDao.updateWorkAtomic(work)
     }
 
     suspend fun softDeleteWork(workId: String) {

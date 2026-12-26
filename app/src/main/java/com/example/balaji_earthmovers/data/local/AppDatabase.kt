@@ -58,18 +58,10 @@ abstract class AppDatabase : RoomDatabase() {
 
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                try {
-                    db.execSQL("ALTER TABLE customers ADD COLUMN imageUri TEXT")
-                } catch (_: Exception) {}
-                try {
-                    db.execSQL("ALTER TABLE vehicles ADD COLUMN imageUri TEXT")
-                } catch (_: Exception) {}
-                try {
-                    db.execSQL("ALTER TABLE drivers ADD COLUMN imageUri TEXT")
-                } catch (_: Exception) {}
-                try {
-                    db.execSQL("ALTER TABLE works ADD COLUMN finalSettledAmount REAL")
-                } catch (_: Exception) {}
+                db.addColumnIfMissing("customers", "imageUri", "ALTER TABLE customers ADD COLUMN imageUri TEXT")
+                db.addColumnIfMissing("vehicles", "imageUri", "ALTER TABLE vehicles ADD COLUMN imageUri TEXT")
+                db.addColumnIfMissing("drivers", "imageUri", "ALTER TABLE drivers ADD COLUMN imageUri TEXT")
+                db.addColumnIfMissing("works", "finalSettledAmount", "ALTER TABLE works ADD COLUMN finalSettledAmount REAL")
             }
         }
 
@@ -93,7 +85,7 @@ abstract class AppDatabase : RoomDatabase() {
                 DATABASE_NAME
             )
                 .addMigrations(MIGRATION_1_2)
-                .fallbackToDestructiveMigration()
+                // Unhandled schema changes must fail without destroying existing user records.
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)
@@ -104,6 +96,26 @@ abstract class AppDatabase : RoomDatabase() {
                     }
                 })
                 .build()
+        }
+
+        private fun SupportSQLiteDatabase.addColumnIfMissing(
+            table: String,
+            column: String,
+            alterStatement: String
+        ) {
+            val cursor = query("PRAGMA table_info($table)")
+            val columnExists = cursor.use {
+                val nameIndex = it.getColumnIndexOrThrow("name")
+                var found = false
+                while (it.moveToNext()) {
+                    if (it.getString(nameIndex) == column) {
+                        found = true
+                        break
+                    }
+                }
+                found
+            }
+            if (!columnExists) execSQL(alterStatement)
         }
 
         private suspend fun seedInitialData(database: AppDatabase) {

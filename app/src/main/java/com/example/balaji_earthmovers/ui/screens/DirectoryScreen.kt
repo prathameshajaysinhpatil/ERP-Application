@@ -91,6 +91,7 @@ import com.example.balaji_earthmovers.data.security.CryptoManager
 import com.example.balaji_earthmovers.ui.theme.ExpenseRed
 import com.example.balaji_earthmovers.ui.theme.ProfitGreen
 import com.example.balaji_earthmovers.ui.util.CustomerShareUtils
+import com.example.balaji_earthmovers.ui.util.DatePickerField
 import com.example.balaji_earthmovers.ui.util.EntityAvatar
 import com.example.balaji_earthmovers.ui.util.LocalStrings
 import com.example.balaji_earthmovers.ui.viewmodel.BalajiViewModel
@@ -1259,6 +1260,7 @@ fun AddDriverDialog(
     val context = LocalContext.current
     val formState by viewModel.driverFormState.collectAsState()
     var showOcrScanner by remember { mutableStateOf(false) }
+    var joiningDate by remember { mutableStateOf(System.currentTimeMillis()) }
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         uri?.let {
@@ -1413,6 +1415,13 @@ fun AddDriverDialog(
                     }
                 }
 
+                DatePickerField(
+                    label = "Joining Date",
+                    dateMillis = joiningDate,
+                    onDateSelected = { joiningDate = it },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
                 OutlinedTextField(
                     value = formState.name,
                     onValueChange = { viewModel.updateDriverForm { s -> s.copy(name = it) } },
@@ -1513,7 +1522,7 @@ fun AddDriverDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    viewModel.submitDriver {
+                    viewModel.submitDriver(joiningDateMillis = joiningDate) {
                         onDismiss()
                     }
                 },

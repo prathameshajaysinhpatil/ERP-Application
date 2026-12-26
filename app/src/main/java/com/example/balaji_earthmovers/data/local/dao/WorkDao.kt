@@ -52,6 +52,9 @@ abstract class WorkDao {
     @Update
     abstract suspend fun updateWork(work: WorkEntity)
 
+    @Update
+    abstract suspend fun updateIncome(income: IncomeEntity)
+
     @Query("UPDATE works SET deletedAt = :timestamp WHERE id = :workId")
     abstract suspend fun softDeleteWork(workId: String, timestamp: Long = System.currentTimeMillis())
 
@@ -139,5 +142,48 @@ abstract class WorkDao {
             decrementCustomerPaid(work.customerId, totalPaidOnWork)
         }
         softDeleteIncomesForWork(workId, timestamp)
+    }
+
+    @Transaction
+    open suspend fun updateWorkAtomic(work: WorkEntity) {
+        val oldWork = getWorkById(work.id) ?: return
+
+        updateWork(work)
+
+        if (oldWork.vehicleId == work.vehicleId) {
+            val hoursDifference = work.totalTimeHours - oldWork.totalTimeHours
+            if (hoursDifference >= 0) {
+                incrementVehicleWorkedHours(work.vehicleId, hoursDifference)
+            } else {
+                decrementVehicleWorkedHours(work.vehicleId, -hoursDifference)
+            }
+        } else {
+            decrementVehicleWorkedHours(oldWork.vehicleId, oldWork.totalTimeHours)
+            incrementVehicleWorkedHours(work.vehicleId, work.totalTimeHours)
+        }
+
+        if (oldWork.customerId == work.customerId) {
+            val billedDifference = work.totalWorkAmount - oldWork.totalWorkAmount
+            if (billedDifference >= 0) {
+                incrementCustomerBilled(work.customerId, billedDifference)
+            } else {
+                decrementCustomerBilled(work.customerId, -billedDifference)
+            }
+        } else {
+            decrementCustomerBilled(oldWork.customerId, oldWork.totalWorkAmount)
+            incrementCustomerBilled(work.customerId, work.totalWorkAmount)
+        }
+
+        getIncomesForWork(work.id).forEach { income ->
+            val pendingAmount = (work.totalWorkAmount - income.paidAmount).coerceAtLeast(0.0)
+            updateIncome(
+                income.copy(
+                    date = work.date,
+                    customerId = work.customerId,
+                    totalWorkAmount = work.totalWorkAmount,
+                    pendingAmount = pendingAmount
+                )
+            )
+        }
     }
 }

@@ -127,6 +127,38 @@ class ExampleUnitTest {
     }
 
     @Test
+    fun testOcrSpaceMultiLanguageSlipExtraction() {
+        val ocrSpaceResponseText = """
+            श्री बालाजी अर्थमूव्हर्स कोडोली
+            MH-09-AB-1234
+            कामाचे तास: 12.5 तास
+            दर: ₹1200
+            एकूण रक्कम: 15000
+            मोबाईल: 9823456789
+            ठिकाण: वारणा नगर
+        """.trimIndent()
+
+        val parsed = parseDocumentText(ocrSpaceResponseText)
+        assertEquals("MH 09 AB 1234", parsed.vehicleNumber)
+        assertEquals("9823456789", parsed.mobileNumber)
+        assertEquals("12.5", parsed.hours)
+        assertEquals("15000", parsed.amount)
+    }
+
+    @Test
+    fun testOcrDropdownItemsGeneration() {
+        val ocrText = "Balaji Earthmovers\nMH 09 AB 1234\n9823456789, Kodoli Site"
+        val lines = ocrText.lines().map { it.trim() }.filter { it.isNotBlank() }
+        val segments = ocrText.split("\n", ",", ";", "|").map { it.trim() }.filter { it.length >= 2 }
+        val items = (lines + segments).distinct()
+
+        assertTrue(items.contains("Balaji Earthmovers"))
+        assertTrue(items.contains("MH 09 AB 1234"))
+        assertTrue(items.contains("9823456789"))
+        assertTrue(items.contains("Kodoli Site"))
+    }
+
+    @Test
     fun testSeasonFilterClassification() {
         val cal = Calendar.getInstance()
 

@@ -234,6 +234,9 @@ class BalajiViewModel(application: Application) : AndroidViewModel(application) 
     val allDrivers: StateFlow<List<DriverEntity>> = repository.allDrivers
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val allDriverTransactions: StateFlow<List<DriverTransactionEntity>> = repository.allDriverTransactions
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val allCustomers: StateFlow<List<CustomerEntity>> = repository.allCustomers
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -386,7 +389,7 @@ class BalajiViewModel(application: Application) : AndroidViewModel(application) 
 
     // --- CREATE & ATOMIC TRANSACTIONS ---
 
-    fun submitWorkEntry(onSuccess: () -> Unit) {
+    fun submitWorkEntry(dateMillis: Long = System.currentTimeMillis(), onSuccess: () -> Unit) {
         val state = _workFormState.value
         if (!state.isValid) {
             viewModelScope.launch { _uiEvents.emit("Please fix form errors before submitting") }
@@ -403,16 +406,23 @@ class BalajiViewModel(application: Application) : AndroidViewModel(application) 
                     state.hourlyRate.toDoubleOrNull() ?: 0.0
                 }
                 val paid = state.initialPaidAmount.toDoubleOrNull() ?: 0.0
-                val now = System.currentTimeMillis()
+                val workDateCalendar = java.util.Calendar.getInstance().apply {
+                    timeInMillis = dateMillis
+                    set(java.util.Calendar.HOUR_OF_DAY, java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))
+                    set(java.util.Calendar.MINUTE, java.util.Calendar.getInstance().get(java.util.Calendar.MINUTE))
+                    set(java.util.Calendar.SECOND, 0)
+                    set(java.util.Calendar.MILLISECOND, 0)
+                }
+                val workEndTime = workDateCalendar.timeInMillis
 
                 val work = WorkEntity(
                     workName = state.workName.trim(),
                     vehicleId = state.selectedVehicleId,
                     driverId = state.selectedDriverId,
                     customerId = state.selectedCustomerId,
-                    date = now,
-                    startTime = now - (hours.coerceAtLeast(1.0) * 3600 * 1000).toLong(),
-                    endTime = now,
+                    date = dateMillis,
+                    startTime = workEndTime - (hours.coerceAtLeast(1.0) * 3600 * 1000).toLong(),
+                    endTime = workEndTime,
                     totalTimeHours = hours,
                     hourlyRate = rate,
                     totalWorkAmount = totalAmount,
@@ -436,7 +446,7 @@ class BalajiViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun submitExpense(onSuccess: () -> Unit) {
+    fun submitExpense(dateMillis: Long = System.currentTimeMillis(), onSuccess: () -> Unit) {
         val state = _expenseFormState.value
         if (!state.isValid) {
             viewModelScope.launch { _uiEvents.emit("Please complete all required fields correctly") }
@@ -451,7 +461,7 @@ class BalajiViewModel(application: Application) : AndroidViewModel(application) 
                     expenseType = state.expenseType,
                     description = state.description.trim(),
                     amount = amt,
-                    date = System.currentTimeMillis(),
+                    date = dateMillis,
                     linkedDriverId = if (state.expenseType == ExpenseType.SALARY) state.linkedDriverId else null,
                     linkedVehicleId = if (state.expenseType == ExpenseType.FUEL || state.expenseType == ExpenseType.MAINTENANCE) state.linkedVehicleId else null
                 )
@@ -470,7 +480,11 @@ class BalajiViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun submitDriverPayout(driverId: String, onSuccess: () -> Unit) {
+    fun submitDriverPayout(
+        driverId: String,
+        dateMillis: Long = System.currentTimeMillis(),
+        onSuccess: () -> Unit
+    ) {
         val state = _driverPayoutFormState.value
         if (!state.isValid) {
             viewModelScope.launch { _uiEvents.emit("Please enter a valid amount") }
@@ -484,7 +498,7 @@ class BalajiViewModel(application: Application) : AndroidViewModel(application) 
                     driverId = driverId,
                     amount = amt,
                     transactionType = state.transactionType,
-                    date = System.currentTimeMillis(),
+                    date = dateMillis,
                     notes = state.notes.trim().ifEmpty { "${state.transactionType.name} Payout" }
                 )
                 repository.addDriverPayout(tx)
@@ -497,7 +511,7 @@ class BalajiViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun submitDriver(onSuccess: () -> Unit) {
+    fun submitDriver(joiningDateMillis: Long = System.currentTimeMillis(), onSuccess: () -> Unit) {
         val state = _driverFormState.value
         if (!state.isValid) {
             viewModelScope.launch { _uiEvents.emit("Please check driver details") }
@@ -512,7 +526,7 @@ class BalajiViewModel(application: Application) : AndroidViewModel(application) 
                     address = state.address.trim(),
                     adharNumber = state.aadhaar.trim(),
                     monthlySalary = state.monthlySalary.toDoubleOrNull() ?: 0.0,
-                    joiningDate = System.currentTimeMillis(),
+                    joiningDate = joiningDateMillis,
                     assignedVehicleId = state.assignedVehicleId,
                     imageUri = state.imageUri
                 )
@@ -584,7 +598,7 @@ class BalajiViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun submitCustomerPayment(onSuccess: () -> Unit) {
+    fun submitCustomerPayment(dateMillis: Long = System.currentTimeMillis(), onSuccess: () -> Unit) {
         val state = _paymentFormState.value
         if (!state.isValid) {
             viewModelScope.launch { _uiEvents.emit("Please enter valid payment details") }
@@ -596,7 +610,7 @@ class BalajiViewModel(application: Application) : AndroidViewModel(application) 
                 val amt = state.amount.toDouble()
                 val income = IncomeEntity(
                     customerId = state.customerId,
-                    date = System.currentTimeMillis(),
+                    date = dateMillis,
                     totalWorkAmount = amt,
                     paidAmount = amt,
                     pendingAmount = 0.0,

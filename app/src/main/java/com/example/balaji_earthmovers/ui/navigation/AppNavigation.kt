@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Home
@@ -95,6 +96,7 @@ import com.example.balaji_earthmovers.ui.screens.AppLockScreen
 import com.example.balaji_earthmovers.ui.screens.AppSplashScreen
 import com.example.balaji_earthmovers.ui.screens.CustomerAgingScreen
 import com.example.balaji_earthmovers.ui.screens.CustomerPassbookScreen
+import com.example.balaji_earthmovers.ui.screens.CalendarScreen
 import com.example.balaji_earthmovers.ui.screens.DashboardScreen
 import com.example.balaji_earthmovers.ui.screens.DirectoryScreen
 import com.example.balaji_earthmovers.ui.screens.DriverPassbookScreen
@@ -116,6 +118,7 @@ sealed class NavItem(val route: String, val icon: ImageVector) {
     object Driver : NavItem("driver", Icons.Default.Person)
     object Ledger : NavItem("ledger", Icons.Default.AccountBalanceWallet)
     object Report : NavItem("report", Icons.Default.Assessment)
+    object Calendar : NavItem("calendar", Icons.Default.CalendarMonth)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -139,6 +142,7 @@ fun MainErpApp(
 
     var showWorkEntryDialog by remember { mutableStateOf(false) }
     var showExpenseDialog by remember { mutableStateOf(false) }
+    var workEntryDate by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     val context = LocalContext.current
     var lastBackPressedTime by remember { mutableLongStateOf(0L) }
@@ -246,7 +250,7 @@ fun MainErpApp(
                         )
                     },
                     bottomBar = {
-                        // Display ONLY 4 primary tabs on main screen: Dashboard, Work, Customer, Khata
+                        // Keep the most-used modules available on the main navigation bar.
                         NavigationBar(
                             containerColor = MaterialTheme.colorScheme.surface,
                             tonalElevation = 0.dp,
@@ -259,7 +263,8 @@ fun MainErpApp(
                                 NavItem.Dashboard,
                                 NavItem.Work,
                                 NavItem.Customer,
-                                NavItem.Ledger
+                                NavItem.Ledger,
+                                NavItem.Calendar
                             )
                             primaryItems.forEach { item ->
                                 val title = when (item) {
@@ -267,6 +272,7 @@ fun MainErpApp(
                                     NavItem.Work -> strings.navWork
                                     NavItem.Customer -> strings.navCustomer
                                     NavItem.Ledger -> strings.navLedgerShort
+                                    NavItem.Calendar -> "Calendar"
                                     else -> ""
                                 }
                                 NavigationBarItem(
@@ -329,7 +335,8 @@ fun MainErpApp(
                         NavItem.Customer,
                         NavItem.Ledger,
                         NavItem.Vehicle,
-                        NavItem.Driver
+                        NavItem.Driver,
+                        NavItem.Calendar
                     )
                     var dragAccumulator by remember { mutableFloatStateOf(0f) }
 
@@ -373,18 +380,27 @@ fun MainErpApp(
                                 onNavigateToFleet = { currentTab = NavItem.Vehicle },
                                 onNavigateToAging = { isViewingAgingScreen = true },
                                 onOpenSettings = { isViewingSettings = true },
-                                onOpenNewWorkDialog = { showWorkEntryDialog = true },
+                                onOpenNewWorkDialog = {
+                                    workEntryDate = System.currentTimeMillis()
+                                    showWorkEntryDialog = true
+                                },
                                 onOpenExpenseDialog = { showExpenseDialog = true },
                                 onOpenLedger = { isViewingLedger = true }
                             )
                             NavItem.Vehicle -> FleetWorkScreen(
                                 viewModel = viewModel,
-                                onOpenNewWorkDialog = { showWorkEntryDialog = true },
+                                onOpenNewWorkDialog = {
+                                    workEntryDate = System.currentTimeMillis()
+                                    showWorkEntryDialog = true
+                                },
                                 initialTab = 0
                             )
                             NavItem.Work -> FleetWorkScreen(
                                 viewModel = viewModel,
-                                onOpenNewWorkDialog = { showWorkEntryDialog = true },
+                                onOpenNewWorkDialog = {
+                                    workEntryDate = System.currentTimeMillis()
+                                    showWorkEntryDialog = true
+                                },
                                 initialTab = 1
                             )
                             NavItem.Customer -> DirectoryScreen(
@@ -412,6 +428,13 @@ fun MainErpApp(
                             NavItem.Ledger -> LedgerScreen(
                                 viewModel = viewModel,
                                 onBack = null
+                            )
+                            NavItem.Calendar -> CalendarScreen(
+                                viewModel = viewModel,
+                                onRecordWork = { date ->
+                                    workEntryDate = date
+                                    showWorkEntryDialog = true
+                                }
                             )
                             NavItem.Report -> ReportsScreen(
                                 viewModel = viewModel
@@ -447,6 +470,10 @@ fun MainErpApp(
                     },
                     Triple("Work / कामे नोंदणी", Icons.Default.Assignment) {
                         currentTab = NavItem.Work
+                        showHamburgerMenu = false
+                    },
+                    Triple("Calendar / व्यवहार दिनदर्शिका", Icons.Default.CalendarMonth) {
+                        currentTab = NavItem.Calendar
                         showHamburgerMenu = false
                     },
                     Triple("Income / जमा (उत्पन्न)", Icons.Default.TrendingUp) {
@@ -588,6 +615,16 @@ fun MainErpApp(
                             }
                         ),
                         MenuCardItem(
+                            icon = Icons.Default.CalendarMonth,
+                            title = "Calendar & Transactions",
+                            subtitle = "View daily work, income, expenses and driver payouts",
+                            badge = "Calendar",
+                            onClick = {
+                                currentTab = NavItem.Calendar
+                                showHamburgerMenu = false
+                            }
+                        ),
+                        MenuCardItem(
                             icon = Icons.Default.Storage,
                             title = "Data, Storage & Backup",
                             subtitle = "Export JSON, import database, secure local backup",
@@ -631,6 +668,7 @@ fun MainErpApp(
         if (showWorkEntryDialog) {
             WorkEntryDialog(
                 viewModel = viewModel,
+                initialDateMillis = workEntryDate,
                 onDismiss = { showWorkEntryDialog = false }
             )
         }
