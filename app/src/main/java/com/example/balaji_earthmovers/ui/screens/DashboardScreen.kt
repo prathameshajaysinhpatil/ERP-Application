@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,6 +47,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -135,6 +137,7 @@ fun DashboardScreen(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onOpenQuickAdd,
@@ -243,93 +246,139 @@ fun DashboardScreen(
                 }
             }
 
-            // Overview Section
+            // Single Combined Dashboard Overview Card
             item {
                 Text(
                     strings.navDashboard,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
-            }
-
-            // Net Balance Hero Card (Total Received - Total Spent)
-            item {
-                MetricCard(
-                    title = "Net Balance (${strings.netEarnings})",
-                    value = "₹${"%.2f".format(netProfit)}",
-                    subtitle = "Received: ₹${"%.0f".format(totalRevenue)}  |  Spent: ₹${"%.0f".format(totalExpenses)}",
-                    color = if (netProfit >= 0) ProfitGreen else ExpenseRed,
-                    icon = Icons.Default.TrendingUp,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            // Row 1: Gross Earnings (Work Billed) & Total Received (Income Collected)
-            item {
-                Row(
+                Spacer(modifier = Modifier.height(8.dp))
+                Card(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    border = androidx.compose.foundation.BorderStroke(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                    )
                 ) {
-                    MetricCard(
-                        title = "Gross Earnings",
-                        value = "₹${"%.2f".format(totalBilled)}",
-                        subtitle = "Total Work Billed",
-                        color = InfoBlue,
-                        icon = Icons.Default.Assignment,
-                        modifier = Modifier.weight(1f),
-                        onClick = onNavigateToWork
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        // Net Balance Header Row
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = "Net Balance (${strings.netEarnings})",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "₹${"%.2f".format(netProfit)}",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Text(
+                                    text = "${vehicles.size} ${strings.tabVehicles}",
+                                    modifier = Modifier
+                                        .clickable(onClick = onNavigateToFleet)
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
 
-                    MetricCard(
-                        title = strings.totalReceived,
-                        value = "₹${"%.2f".format(totalRevenue)}",
-                        subtitle = "Total Incomes Received",
-                        color = ProfitGreen,
-                        icon = Icons.Default.CheckCircle,
-                        modifier = Modifier.weight(1f),
-                        onClick = onOpenLedger
-                    )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.16f))
+
+                        // Row 1: Gross Earnings | Total Received
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            DashboardMetricCell(
+                                label = "Gross Earnings",
+                                value = "₹${"%.2f".format(totalBilled)}",
+                                subtitle = "Total Work Billed",
+                                modifier = Modifier.weight(1f),
+                                onClick = onNavigateToWork
+                            )
+                            DashboardMetricCell(
+                                label = strings.totalReceived,
+                                value = "₹${"%.2f".format(totalRevenue)}",
+                                subtitle = "Incomes Received",
+                                modifier = Modifier.weight(1f),
+                                onClick = onOpenLedger
+                            )
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.16f))
+
+                        // Row 2: Pending from Clients | Total Spend
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            DashboardMetricCell(
+                                label = strings.pendingToCollect,
+                                value = "₹${"%.2f".format(pendingReceivables)}",
+                                subtitle = "Client Outstanding",
+                                modifier = Modifier.weight(1f),
+                                onClick = onNavigateToAging
+                            )
+                            DashboardMetricCell(
+                                label = strings.totalSpent,
+                                value = "₹${"%.2f".format(totalExpenses)}",
+                                subtitle = "Expenses & Spares",
+                                modifier = Modifier.weight(1f),
+                                onClick = onOpenLedger
+                            )
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.16f))
+
+                        // Fleet Status Row
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(onClick = onNavigateToFleet),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = strings.tabVehicles,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (vehiclesDueForService.isNotEmpty()) {
+                                    "${vehicles.size} total • ${vehiclesDueForService.size} ${strings.serviceAlert}"
+                                } else {
+                                    "${vehicles.size} total • ${strings.statusCompleted}"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
-            }
-
-            // Row 2: Pending from Clients & Total Spend
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    MetricCard(
-                        title = strings.pendingToCollect,
-                        value = "₹${"%.2f".format(pendingReceivables)}",
-                        subtitle = "Client Outstanding",
-                        color = if (pendingReceivables > 0) ExpenseRed else ProfitGreen,
-                        icon = Icons.Default.CurrencyRupee,
-                        modifier = Modifier.weight(1f),
-                        onClick = onNavigateToAging
-                    )
-
-                    MetricCard(
-                        title = strings.totalSpent,
-                        value = "₹${"%.2f".format(totalExpenses)}",
-                        subtitle = "Expenses & Spares",
-                        color = ExpenseRed,
-                        icon = Icons.Default.MoneyOff,
-                        modifier = Modifier.weight(1f),
-                        onClick = onOpenLedger
-                    )
-                }
-            }
-
-            item {
-                MetricCard(
-                    title = strings.tabVehicles,
-                    value = "${vehicles.size} ${strings.tabVehicles}",
-                    subtitle = if (vehiclesDueForService.isNotEmpty()) "${vehiclesDueForService.size} ${strings.serviceAlert}" else strings.statusCompleted,
-                    color = if (vehiclesDueForService.isNotEmpty()) ExpenseRed else InfoBlue,
-                    icon = Icons.Default.DriveEta,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = onNavigateToFleet
-                )
             }
 
             // Recent Work
@@ -532,11 +581,15 @@ fun QuickActionCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    Card(
-        modifier = modifier.clickable { onClick() },
+    Surface(
+        onClick = onClick,
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(2.dp)
+        color = Color.Transparent,
+        border = androidx.compose.foundation.BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+        ),
+        modifier = modifier
     ) {
         Row(
             modifier = Modifier
@@ -547,16 +600,34 @@ fun QuickActionCard(
         ) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = color.copy(alpha = 0.14f),
-                modifier = Modifier.size(42.dp)
+                color = Color.Transparent,
+                border = androidx.compose.foundation.BorderStroke(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                ),
+                modifier = Modifier.size(40.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+                    Icon(
+                        icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
             Column(verticalArrangement = Arrangement.Center) {
-                Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    title,
+                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -752,6 +823,44 @@ fun RecentWorkItemCard(workWithDetails: WorkWithDetails) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun DashboardMetricCell(
+    label: String,
+    value: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.labelSmall,
+            fontSize = 10.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
     }
 }
 

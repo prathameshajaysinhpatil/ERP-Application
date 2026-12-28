@@ -597,6 +597,77 @@ class BalajiViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun quickAddCustomerByName(name: String, onComplete: (Boolean, String) -> Unit) {
+        val trimmed = name.trim()
+        if (trimmed.isBlank()) {
+            onComplete(false, "Customer name cannot be empty.")
+            return
+        }
+        val existing = allCustomers.value.find { it.name.equals(trimmed, ignoreCase = true) }
+        if (existing != null) {
+            onComplete(true, "Customer ${existing.name} already exists.")
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val customer = CustomerEntity(
+                    name = trimmed,
+                    mobileNumber = "",
+                    address = "",
+                    gstin = ""
+                )
+                repository.insertCustomer(customer)
+                _uiEvents.emit("Added customer: $trimmed")
+                onComplete(true, "Added new customer $trimmed.")
+            } catch (e: Exception) {
+                onComplete(false, "Could not add customer: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    fun quickAddExpense(
+        name: String,
+        amount: Double,
+        expenseType: ExpenseType,
+        onComplete: (Boolean, String) -> Unit
+    ) {
+        if (amount <= 0.0) {
+            onComplete(false, "Expense amount must be greater than zero.")
+            return
+        }
+        val cleanName = name.trim().ifBlank { "${expenseType.name.lowercase().replaceFirstChar { it.uppercase() }} Expense" }
+        val resolvedType = when {
+            (expenseType == ExpenseType.FUEL || expenseType == ExpenseType.MAINTENANCE) && allVehicles.value.isEmpty() -> ExpenseType.OTHER
+            expenseType == ExpenseType.SALARY && allDrivers.value.isEmpty() -> ExpenseType.OTHER
+            else -> expenseType
+        }
+        val linkedVehicleId = if (resolvedType == ExpenseType.FUEL || resolvedType == ExpenseType.MAINTENANCE) {
+            allVehicles.value.firstOrNull()?.id
+        } else null
+        val linkedDriverId = if (resolvedType == ExpenseType.SALARY) {
+            allDrivers.value.firstOrNull()?.id
+        } else null
+
+        viewModelScope.launch {
+            try {
+                val expense = ExpenseEntity(
+                    expenseName = cleanName,
+                    expenseType = resolvedType,
+                    description = "Added via Voice AI Assistant",
+                    amount = amount,
+                    date = System.currentTimeMillis(),
+                    linkedDriverId = linkedDriverId,
+                    linkedVehicleId = linkedVehicleId
+                )
+                repository.recordExpenseAtomic(expense, driverNotes = "Voice AI: $cleanName")
+                _uiEvents.emit("Logged expense: $cleanName (₹${"%.0f".format(amount)})")
+                onComplete(true, "Recorded $cleanName expense of ₹${"%.0f".format(amount)}.")
+            } catch (e: Exception) {
+                onComplete(false, "Could not record expense: ${e.localizedMessage}")
+            }
+        }
+    }
+
     fun submitVehicle(vehicle: VehicleEntity? = null, onSuccess: () -> Unit = {}) {
         viewModelScope.launch {
             try {

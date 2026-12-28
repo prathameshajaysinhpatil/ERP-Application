@@ -172,4 +172,41 @@ class ExampleUnitTest {
         val novMonth = cal.get(Calendar.MONTH)
         assertTrue("November must fall in Peak Season", novMonth in 9..11 || novMonth in 0..4)
     }
+
+    @Test
+    fun testVoiceAiCommandParser() {
+        val addCustomer = com.example.balaji_earthmovers.ui.util.parseVoiceAiCommand("add customer Ramesh Patil")
+        assertTrue(addCustomer is com.example.balaji_earthmovers.ui.util.VoiceAiIntent.QuickAddCustomer)
+        assertEquals("Ramesh Patil", (addCustomer as com.example.balaji_earthmovers.ui.util.VoiceAiIntent.QuickAddCustomer).name)
+
+        val addExpense = com.example.balaji_earthmovers.ui.util.parseVoiceAiCommand("add expense 500 for diesel")
+        assertTrue(addExpense is com.example.balaji_earthmovers.ui.util.VoiceAiIntent.QuickAddExpense)
+        val exp = addExpense as com.example.balaji_earthmovers.ui.util.VoiceAiIntent.QuickAddExpense
+        assertEquals(500.0, exp.amount, 0.001)
+        assertEquals(com.example.balaji_earthmovers.data.local.entity.ExpenseType.FUEL, exp.type)
+
+        assertEquals(
+            com.example.balaji_earthmovers.ui.util.VoiceAiIntent.OpenCalendar,
+            com.example.balaji_earthmovers.ui.util.parseVoiceAiCommand("open calendar")
+        )
+        assertEquals(
+            com.example.balaji_earthmovers.ui.util.VoiceAiIntent.QueryPendingDues,
+            com.example.balaji_earthmovers.ui.util.parseVoiceAiCommand("what are my pending dues")
+        )
+    }
+
+    @Test
+    fun testWakePhraseExtraction() {
+        assertEquals("", com.example.balaji_earthmovers.ui.util.extractWakePhraseCommand("Hello, assistant"))
+        assertEquals("", com.example.balaji_earthmovers.ui.util.extractWakePhraseCommand("hello assistant"))
+        assertEquals(
+            "open calendar",
+            com.example.balaji_earthmovers.ui.util.extractWakePhraseCommand("Hello assistant open calendar")
+        )
+        assertEquals(
+            "add expense 500 diesel",
+            com.example.balaji_earthmovers.ui.util.extractWakePhraseCommand("hey, assistant, add expense 500 diesel")
+        )
+        assertEquals(null, com.example.balaji_earthmovers.ui.util.extractWakePhraseCommand("open work"))
+    }
 }

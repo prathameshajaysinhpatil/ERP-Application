@@ -2,6 +2,7 @@ package com.example.balaji_earthmovers.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +41,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.balaji_earthmovers.data.local.entity.DriverTransactionEntity
@@ -125,6 +129,7 @@ fun CalendarScreen(
     val calendarCells = buildList<Int?> {
         repeat(firstDayOffset) { add(null) }
         for (day in 1..daysInMonth) add(day)
+        while (size % 7 != 0) add(null)
     }.chunked(7)
     val recordDayKeys = remember(filteredRecords, displayedMonth) {
         filteredRecords.map { it.date.calendarDayKey() }.toSet()
@@ -146,8 +151,10 @@ fun CalendarScreen(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
+                windowInsets = WindowInsets(0, 0, 0, 0),
                 title = {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -190,8 +197,28 @@ fun CalendarScreen(
                 }
             }
 
+            var dragAccumulator by remember { mutableFloatStateOf(0f) }
+
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pointerInput(displayedMonth, selectedDate) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { dragAccumulator = 0f },
+                            onDragCancel = { dragAccumulator = 0f },
+                            onDragEnd = {
+                                when {
+                                    dragAccumulator < -90f -> changeMonth(-1) // Swipe left -> previous month
+                                    dragAccumulator > 90f -> changeMonth(1)   // Swipe right -> next month
+                                }
+                                dragAccumulator = 0f
+                            },
+                            onHorizontalDrag = { change, dragAmount ->
+                                change.consume()
+                                dragAccumulator += dragAmount
+                            }
+                        )
+                    },
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
@@ -351,12 +378,7 @@ fun CalendarScreen(
 
 @Composable
 private fun CalendarRecordCard(record: CalendarRecord) {
-    val accentColor = when (record.type) {
-        CalendarRecordType.WORK -> MaterialTheme.colorScheme.primary
-        CalendarRecordType.INCOME -> Color(0xFF2E7D32)
-        CalendarRecordType.EXPENSE -> MaterialTheme.colorScheme.error
-        CalendarRecordType.DRIVER -> Color(0xFF8A5A00)
-    }
+    val accentColor = MaterialTheme.colorScheme.onSurface
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
