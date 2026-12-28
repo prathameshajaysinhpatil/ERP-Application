@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Payment
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -66,6 +67,8 @@ import com.example.balaji_earthmovers.ui.theme.ExpenseRed
 import com.example.balaji_earthmovers.ui.theme.ProfitGreen
 import com.example.balaji_earthmovers.ui.viewmodel.BalajiViewModel
 import com.example.balaji_earthmovers.ui.util.DatePickerField
+import com.example.balaji_earthmovers.ui.util.DropdownOption
+import com.example.balaji_earthmovers.ui.util.ProfessionalDropdownField
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,6 +97,7 @@ fun WorkEntryDialog(
             if (spoken.isNotBlank()) {
                 when (currentSpeechTarget) {
                     "workName" -> viewModel.updateWorkForm { s -> s.copy(workName = spoken) }
+                    "newCustomerName" -> viewModel.updateWorkForm { s -> s.copy(newCustomerName = spoken) }
                     "hours" -> {
                         val digits = spoken.filter { it.isDigit() || it == '.' }
                         viewModel.updateWorkForm { s -> s.copy(totalHours = digits) }
@@ -215,6 +219,7 @@ fun WorkEntryDialog(
                         selectedVehicleId = vehicleId,
                         selectedDriverId = driverId,
                         selectedCustomerId = custId,
+                        isNewCustomer = if (matchedCust != null) false else s.isNewCustomer,
                         totalHours = if (scanned.hours.isNotBlank()) scanned.hours else s.totalHours,
                         hourlyRate = if (scanned.rate.isNotBlank()) scanned.rate else s.hourlyRate,
                         fixedAmount = if (scanned.amount.isNotBlank()) scanned.amount else s.fixedAmount,
@@ -307,112 +312,162 @@ fun WorkEntryDialog(
                 )
 
                 // Vehicle Selector Dropdown
-                ExposedDropdownMenuBox(
-                    expanded = vehicleExpanded,
-                    onExpandedChange = { vehicleExpanded = it }
-                ) {
-                    val selectedVehicle = vehicles.find { it.id == formState.selectedVehicleId }
-                    OutlinedTextField(
-                        value = selectedVehicle?.let { "${it.vehicleName} (${it.vehicleNumber})" } ?: "",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Assigned Vehicle *") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = vehicleExpanded) },
-                        leadingIcon = { Icon(Icons.Default.DriveEta, contentDescription = null) },
-                        isError = formState.vehicleError != null,
-                        modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth()
-                    )
-                    ExposedDropdownMenu(
-                        expanded = vehicleExpanded,
-                        onDismissRequest = { vehicleExpanded = false }
-                    ) {
-                        vehicles.forEach { vehicle ->
-                            DropdownMenuItem(
-                                text = { Text("${vehicle.vehicleName} - ${vehicle.vehicleNumber}") },
-                                onClick = {
-                                    viewModel.updateWorkForm { s ->
-                                        s.copy(
-                                            selectedVehicleId = vehicle.id,
-                                            vehicleError = null,
-                                            selectedDriverId = vehicle.currentDriverId ?: s.selectedDriverId,
-                                            driverError = if (vehicle.currentDriverId != null) null else s.driverError
-                                        )
-                                    }
-                                    vehicleExpanded = false
-                                }
-                            )
-                        }
+                val vehicleOptions = remember(vehicles) {
+                    vehicles.map { v ->
+                        DropdownOption(
+                            value = v.id,
+                            label = v.vehicleName,
+                            subtitle = v.vehicleNumber
+                        )
                     }
                 }
+                val selectedVehicle = vehicles.find { it.id == formState.selectedVehicleId }
+                ProfessionalDropdownField(
+                    label = "Assigned Vehicle *",
+                    options = vehicleOptions,
+                    selectedValue = formState.selectedVehicleId.ifBlank { null },
+                    displayText = selectedVehicle?.let { "${it.vehicleName} (${it.vehicleNumber})" },
+                    leadingIcon = Icons.Default.DriveEta,
+                    isError = formState.vehicleError != null,
+                    supportingText = formState.vehicleError,
+                    onOptionSelected = { vehicleId ->
+                        val vehicle = vehicles.find { it.id == vehicleId }
+                        viewModel.updateWorkForm { s ->
+                            s.copy(
+                                selectedVehicleId = vehicleId,
+                                vehicleError = null,
+                                selectedDriverId = vehicle?.currentDriverId ?: s.selectedDriverId,
+                                driverError = if (vehicle?.currentDriverId != null) null else s.driverError
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 // Driver Selector Dropdown (auto-assigned from vehicle)
-                ExposedDropdownMenuBox(
-                    expanded = driverExpanded,
-                    onExpandedChange = { driverExpanded = it }
-                ) {
-                    val selectedDriver = drivers.find { it.id == formState.selectedDriverId }
-                    OutlinedTextField(
-                        value = selectedDriver?.let { "${it.driverName} (${it.mobileNumber})" } ?: "",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Operating Driver *") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = driverExpanded) },
-                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
-                        isError = formState.driverError != null,
-                        supportingText = formState.driverError?.let { { Text(it) } },
-                        modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth()
-                    )
-                    ExposedDropdownMenu(
-                        expanded = driverExpanded,
-                        onDismissRequest = { driverExpanded = false }
-                    ) {
-                        drivers.forEach { driver ->
-                            DropdownMenuItem(
-                                text = { Text("${driver.driverName} (${driver.mobileNumber})") },
-                                onClick = {
-                                    viewModel.updateWorkForm { s -> s.copy(selectedDriverId = driver.id, driverError = null) }
-                                    driverExpanded = false
-                                }
-                            )
-                        }
+                val driverOptions = remember(drivers) {
+                    drivers.map { d ->
+                        DropdownOption(
+                            value = d.id,
+                            label = d.driverName,
+                            subtitle = d.mobileNumber.ifBlank { null }
+                        )
                     }
                 }
+                val selectedDriver = drivers.find { it.id == formState.selectedDriverId }
+                ProfessionalDropdownField(
+                    label = "Operating Driver *",
+                    options = driverOptions,
+                    selectedValue = formState.selectedDriverId.ifBlank { null },
+                    displayText = selectedDriver?.let {
+                        if (it.mobileNumber.isNotBlank()) "${it.driverName} (${it.mobileNumber})" else it.driverName
+                    },
+                    leadingIcon = Icons.Default.Person,
+                    isError = formState.driverError != null,
+                    supportingText = formState.driverError,
+                    onOptionSelected = { driverId ->
+                        viewModel.updateWorkForm { s -> s.copy(selectedDriverId = driverId, driverError = null) }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
 
-                // Customer Selector Dropdown
-                ExposedDropdownMenuBox(
-                    expanded = customerExpanded,
-                    onExpandedChange = { customerExpanded = it }
+                // Customer Selector: Existing Dropdown or Quick Add New Customer (Name Only)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val selectedCustomer = customers.find { it.id == formState.selectedCustomerId }
-                    OutlinedTextField(
-                        value = selectedCustomer?.let { "${it.name} (${it.mobileNumber})" } ?: "",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Customer / Client *") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = customerExpanded) },
-                        leadingIcon = { Icon(Icons.Default.Business, contentDescription = null) },
-                        modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth()
+                    FilterChip(
+                        selected = !formState.isNewCustomer,
+                        onClick = {
+                            viewModel.updateWorkForm { s ->
+                                s.copy(isNewCustomer = false)
+                            }
+                        },
+                        label = { Text("Existing Customer", fontSize = 12.sp) },
+                        modifier = Modifier.weight(1f)
                     )
-                    ExposedDropdownMenu(
-                        expanded = customerExpanded,
-                        onDismissRequest = { customerExpanded = false }
-                    ) {
-                        customers.forEach { customer ->
-                            DropdownMenuItem(
-                                text = { Text("${customer.name} (${customer.mobileNumber})") },
-                                onClick = {
-                                    viewModel.updateWorkForm { s -> s.copy(selectedCustomerId = customer.id, customerError = null) }
-                                    customerExpanded = false
-                                }
+                    FilterChip(
+                        selected = formState.isNewCustomer,
+                        onClick = {
+                            viewModel.updateWorkForm { s ->
+                                s.copy(isNewCustomer = true, selectedCustomerId = "", customerError = null)
+                            }
+                        },
+                        label = { Text("+ New Customer", fontSize = 12.sp) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                if (formState.isNewCustomer) {
+                    OutlinedTextField(
+                        value = formState.newCustomerName,
+                        onValueChange = { viewModel.updateWorkForm { s -> s.copy(newCustomerName = it) } },
+                        label = { Text("New Customer Name *") },
+                        placeholder = { Text("Enter customer name (phone not required)") },
+                        leadingIcon = { Icon(Icons.Default.PersonAdd, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                        trailingIcon = {
+                            IconButton(onClick = {
+                                currentSpeechTarget = "newCustomerName"
+                                try {
+                                    speechLauncher.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                        putExtra(RecognizerIntent.EXTRA_PROMPT, "नवीन ग्राहकाचे नाव सांगा (Speak New Customer Name)")
+                                    })
+                                } catch (_: Exception) {}
+                            }) {
+                                Icon(Icons.Default.Mic, contentDescription = "Voice Input", tint = MaterialTheme.colorScheme.primary)
+                            }
+                        },
+                        supportingText = {
+                            Text(
+                                "Customer will be saved automatically with this work (no phone required).",
+                                fontSize = 11.sp
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    val customerOptions = remember(customers) {
+                        customers.map { c ->
+                            DropdownOption(
+                                value = c.id,
+                                label = c.name,
+                                subtitle = c.mobileNumber.ifBlank { null },
+                                badge = if (c.pendingBalance > 0) "Due ₹${"%.0f".format(c.pendingBalance)}" else null
                             )
                         }
                     }
+                    val selectedCustomer = customers.find { it.id == formState.selectedCustomerId }
+                    ProfessionalDropdownField(
+                        label = "Customer / Client *",
+                        options = customerOptions,
+                        selectedValue = formState.selectedCustomerId.ifBlank { null },
+                        displayText = selectedCustomer?.let {
+                            if (it.mobileNumber.isNotBlank()) "${it.name} (${it.mobileNumber})" else it.name
+                        },
+                        leadingIcon = Icons.Default.Business,
+                        actionLabel = "+ Add New Customer (फक्त नाव)",
+                        actionIcon = Icons.Default.PersonAdd,
+                        onActionClick = {
+                            viewModel.updateWorkForm { s ->
+                                s.copy(
+                                    isNewCustomer = true,
+                                    selectedCustomerId = "",
+                                    customerError = null
+                                )
+                            }
+                        },
+                        onOptionSelected = { customerId ->
+                            viewModel.updateWorkForm { s ->
+                                s.copy(
+                                    selectedCustomerId = customerId,
+                                    customerError = null,
+                                    isNewCustomer = false
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
 
                 // Pricing Option: Hourly Work vs Fixed Amount
@@ -599,34 +654,20 @@ fun WorkEntryDialog(
                             )
 
                             // Payment Mode Dropdown
-                            ExposedDropdownMenuBox(
-                                expanded = paymentModeExpanded,
-                                onExpandedChange = { paymentModeExpanded = it },
-                                modifier = Modifier.weight(0.9f)
-                            ) {
-                                OutlinedTextField(
-                                    value = formState.paymentMode.name,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text("Mode") },
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = paymentModeExpanded) },
-                                    modifier = Modifier.menuAnchor()
-                                )
-                                ExposedDropdownMenu(
-                                    expanded = paymentModeExpanded,
-                                    onDismissRequest = { paymentModeExpanded = false }
-                                ) {
-                                    PaymentMode.values().forEach { mode ->
-                                        DropdownMenuItem(
-                                            text = { Text(mode.name) },
-                                            onClick = {
-                                                viewModel.updateWorkForm { s -> s.copy(paymentMode = mode) }
-                                                paymentModeExpanded = false
-                                            }
-                                        )
-                                    }
-                                }
+                            val paymentModeOptions = remember {
+                                PaymentMode.entries.map { mode -> DropdownOption(value = mode, label = mode.name) }
                             }
+                            ProfessionalDropdownField(
+                                label = "Mode",
+                                options = paymentModeOptions,
+                                selectedValue = formState.paymentMode,
+                                onOptionSelected = { mode ->
+                                    viewModel.updateWorkForm { s -> s.copy(paymentMode = mode) }
+                                },
+                                searchable = false,
+                                sheetTitle = "Payment Mode",
+                                modifier = Modifier.weight(0.95f)
+                            )
                         }
 
                         // Real-time Calculated Pending Balance using Effective Billed Amount

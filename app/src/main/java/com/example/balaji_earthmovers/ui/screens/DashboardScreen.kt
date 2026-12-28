@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.CheckCircle
@@ -65,6 +67,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.balaji_earthmovers.R
@@ -79,6 +82,7 @@ import com.example.balaji_earthmovers.ui.util.CustomerShareUtils
 import com.example.balaji_earthmovers.ui.util.LocalStrings
 import com.example.balaji_earthmovers.ui.viewmodel.BalajiViewModel
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -92,7 +96,9 @@ fun DashboardScreen(
     onOpenSettings: () -> Unit,
     onOpenNewWorkDialog: () -> Unit,
     onOpenExpenseDialog: () -> Unit,
-    onOpenLedger: () -> Unit = {}
+    onOpenLedger: () -> Unit = {},
+    onOpenQuickAdd: () -> Unit = onOpenNewWorkDialog,
+    onNavigateToCalendar: () -> Unit = {}
 ) {
     val strings = LocalStrings.current
     val netProfit by viewModel.netProfit.collectAsState()
@@ -103,19 +109,39 @@ fun DashboardScreen(
     val vehicles by viewModel.allVehicles.collectAsState()
     val vehiclesDueForService by viewModel.vehiclesDueForService.collectAsState()
     val recentWorks by viewModel.allWorks.collectAsState()
+    val allIncomes by viewModel.allIncomes.collectAsState()
+    val allExpenseList by viewModel.allExpenses.collectAsState()
+    val allDriverTx by viewModel.allDriverTransactions.collectAsState()
     val allCustomers by viewModel.allCustomers.collectAsState()
     val highPendingCustomers = remember(allCustomers) {
         allCustomers.filter { it.pendingBalance > 5000.0 }.sortedByDescending { it.pendingBalance }
+    }
+    val activeDaysInCurrentMonth = remember(recentWorks, allIncomes, allExpenseList, allDriverTx) {
+        val now = Calendar.getInstance()
+        val year = now.get(Calendar.YEAR)
+        val month = now.get(Calendar.MONTH)
+        val days = mutableSetOf<Int>()
+        fun addIfCurrentMonth(millis: Long) {
+            val c = Calendar.getInstance().apply { timeInMillis = millis }
+            if (c.get(Calendar.YEAR) == year && c.get(Calendar.MONTH) == month) {
+                days.add(c.get(Calendar.DAY_OF_MONTH))
+            }
+        }
+        recentWorks.forEach { addIfCurrentMonth(it.work.date) }
+        allIncomes.forEach { addIfCurrentMonth(it.date) }
+        allExpenseList.forEach { addIfCurrentMonth(it.date) }
+        allDriverTx.forEach { addIfCurrentMonth(it.date) }
+        days
     }
 
     Scaffold(
         floatingActionButton = {
             FloatingActionButton(
-                onClick = onOpenNewWorkDialog,
+                onClick = onOpenQuickAdd,
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = Color.White
             ) {
-                Icon(Icons.Default.Add, contentDescription = strings.newWork)
+                Icon(Icons.Default.Add, contentDescription = "Quick Add")
             }
         }
     ) { padding ->
@@ -137,6 +163,14 @@ fun DashboardScreen(
                         onViewFleet = onNavigateToFleet
                     )
                 }
+            }
+
+            // Current Month Calendar Preview directly above Quick Actions
+            item {
+                CurrentMonthCalendarPreviewCard(
+                    activeDays = activeDaysInCurrentMonth,
+                    onClick = onNavigateToCalendar
+                )
             }
 
             // Quick Operations / Quick Apps - Aligned in uniform equal height and width
@@ -404,11 +438,13 @@ fun HighPendingCustomerCard(
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.bodyLarge
                 )
-                Text(
-                    text = customer.mobileNumber,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                if (customer.mobileNumber.isNotBlank()) {
+                    Text(
+                        text = customer.mobileNumber,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -714,6 +750,152 @@ fun RecentWorkItemCard(workWithDetails: WorkWithDetails) {
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+    }
+}
+
+@Composable
+fun CurrentMonthCalendarPreviewCard(
+    activeDays: Set<Int>,
+    onClick: () -> Unit
+) {
+    val now = remember { Calendar.getInstance() }
+    val today = now.get(Calendar.DAY_OF_MONTH)
+    val monthTitle = remember {
+        SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(now.time)
+    }
+    val calendarCells = remember {
+        val firstDay = Calendar.getInstance().apply {
+            set(Calendar.DAY_OF_MONTH, 1)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val daysInMonth = firstDay.getActualMaximum(Calendar.DAY_OF_MONTH)
+        val firstDayOffset = (firstDay.get(Calendar.DAY_OF_WEEK) + 5) % 7
+        buildList<Int?> {
+            repeat(firstDayOffset) { add(null) }
+            for (day in 1..daysInMonth) add(day)
+        }.chunked(7)
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CalendarMonth,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = monthTitle,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Text(
+                    text = "Open Calendar",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            Row(modifier = Modifier.fillMaxWidth()) {
+                listOf("M", "T", "W", "T", "F", "S", "S").forEach { label ->
+                    Text(
+                        text = label,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            calendarCells.forEach { week ->
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    for (i in 0 until 7) {
+                        val day = week.getOrNull(i)
+                        if (day == null) {
+                            Spacer(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(26.dp)
+                            )
+                        } else {
+                            val isToday = day == today
+                            val hasEntry = day in activeDays
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(26.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isToday) MaterialTheme.colorScheme.primary
+                                            else Color.Transparent
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = day.toString(),
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (isToday) MaterialTheme.colorScheme.onPrimary
+                                        else MaterialTheme.colorScheme.onSurface,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                                if (hasEntry) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomCenter)
+                                            .size(3.5.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isToday) MaterialTheme.colorScheme.onPrimary
+                                                else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

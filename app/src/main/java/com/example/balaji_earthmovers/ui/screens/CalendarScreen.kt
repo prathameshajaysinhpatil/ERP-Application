@@ -2,6 +2,7 @@ package com.example.balaji_earthmovers.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,7 +61,7 @@ import java.util.Locale
 
 private enum class CalendarRecordType(val label: String) {
     WORK("Work"),
-    INCOME("Income"),
+    INCOME("Payment"),
     EXPENSE("Expense"),
     DRIVER("Driver")
 }
@@ -84,6 +87,7 @@ fun CalendarScreen(
     val customers by viewModel.allCustomers.collectAsState()
     val drivers by viewModel.allDrivers.collectAsState()
 
+    var selectedFilter by remember { mutableStateOf<CalendarRecordType?>(null) }
     var selectedDate by remember {
         mutableLongStateOf(Calendar.getInstance().startOfDay())
     }
@@ -107,8 +111,12 @@ fun CalendarScreen(
             }
         }.sortedByDescending { it.date }
     }
-    val recordsForSelectedDate = remember(records, selectedDate) {
-        records.filter { it.date.isSameCalendarDay(selectedDate) }
+    val filteredRecords = remember(records, selectedFilter) {
+        if (selectedFilter == null) records
+        else records.filter { it.type == selectedFilter }
+    }
+    val recordsForSelectedDate = remember(filteredRecords, selectedDate) {
+        filteredRecords.filter { it.date.isSameCalendarDay(selectedDate) }
     }
 
     val displayCalendar = Calendar.getInstance().apply { timeInMillis = displayedMonth }
@@ -118,8 +126,8 @@ fun CalendarScreen(
         repeat(firstDayOffset) { add(null) }
         for (day in 1..daysInMonth) add(day)
     }.chunked(7)
-    val recordDayKeys = remember(records, displayedMonth) {
-        records.map { it.date.calendarDayKey() }.toSet()
+    val recordDayKeys = remember(filteredRecords, displayedMonth) {
+        filteredRecords.map { it.date.calendarDayKey() }.toSet()
     }
 
     fun changeMonth(monthOffset: Int) {
@@ -160,6 +168,28 @@ fun CalendarScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = selectedFilter == null,
+                    onClick = { selectedFilter = null },
+                    label = { Text("All") }
+                )
+                CalendarRecordType.entries.forEach { type ->
+                    FilterChip(
+                        selected = selectedFilter == type,
+                        onClick = {
+                            selectedFilter = if (selectedFilter == type) null else type
+                        },
+                        label = { Text(type.label) }
+                    )
+                }
+            }
+
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -289,7 +319,12 @@ fun CalendarScreen(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    "${recordsForSelectedDate.size} transaction(s)",
+                    if (recordsForSelectedDate.isNotEmpty()) {
+                        val total = recordsForSelectedDate.sumOf { it.amount }
+                        "${recordsForSelectedDate.size} record(s) • ₹${"%.2f".format(total)}"
+                    } else {
+                        "0 records"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -297,7 +332,9 @@ fun CalendarScreen(
 
                 if (recordsForSelectedDate.isEmpty()) {
                     Text(
-                        "No work, income, expenses, or driver transactions for this day.",
+                        selectedFilter?.let {
+                            "No ${it.label.lowercase(Locale.getDefault())} records for this day."
+                        } ?: "No work, payment, expense, or driver transactions for this day.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 12.dp)

@@ -71,6 +71,8 @@ import com.example.balaji_earthmovers.ui.theme.ExpenseRed
 import com.example.balaji_earthmovers.ui.theme.ProfitGreen
 import com.example.balaji_earthmovers.ui.util.CustomerShareUtils
 import com.example.balaji_earthmovers.ui.util.DatePickerField
+import com.example.balaji_earthmovers.ui.util.DropdownOption
+import com.example.balaji_earthmovers.ui.util.ProfessionalDropdownField
 import com.example.balaji_earthmovers.ui.viewmodel.BalajiViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -472,36 +474,19 @@ fun RecordCustomerPaymentDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                ExposedDropdownMenuBox(
-                    expanded = modeExpanded,
-                    onExpandedChange = { modeExpanded = it }
-                ) {
-                    OutlinedTextField(
-                        value = formState.paymentMode.name,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Payment Mode") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = modeExpanded) },
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth()
-                    )
-                    ExposedDropdownMenu(
-                        expanded = modeExpanded,
-                        onDismissRequest = { modeExpanded = false }
-                    ) {
-                        PaymentMode.values().forEach { mode ->
-                            DropdownMenuItem(
-                                text = { Text(mode.name) },
-                                onClick = {
-                                    viewModel.updatePaymentForm { s -> s.copy(paymentMode = mode) }
-                                    modeExpanded = false
-                                }
-                            )
-                        }
-                    }
+                val paymentModeOptions = remember {
+                    PaymentMode.entries.map { DropdownOption(value = it, label = it.name) }
                 }
+                ProfessionalDropdownField(
+                    label = "Payment Mode",
+                    options = paymentModeOptions,
+                    selectedValue = formState.paymentMode,
+                    searchable = false,
+                    onOptionSelected = { mode ->
+                        viewModel.updatePaymentForm { s -> s.copy(paymentMode = mode) }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 OutlinedTextField(
                     value = formState.transactionRef,

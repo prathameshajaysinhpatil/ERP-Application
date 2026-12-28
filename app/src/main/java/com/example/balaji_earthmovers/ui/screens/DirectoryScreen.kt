@@ -607,7 +607,9 @@ fun CustomerDirectoryCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text(customer.mobileNumber, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (customer.mobileNumber.isNotBlank()) {
+                                Text(customer.mobileNumber, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                             if (customer.mobileNumber.isNotBlank()) {
                                 Box {
                                     FilledTonalButton(
@@ -759,7 +761,7 @@ fun CustomerDetailDialog(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("Mobile Number:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(customer.mobileNumber, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                                Text(customer.mobileNumber.ifBlank { "Not provided" }, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
                                 if (customer.mobileNumber.isNotBlank()) {
                                     IconButton(
                                         onClick = { CustomerShareUtils.makeCall(context, customer.mobileNumber) },
@@ -1178,7 +1180,7 @@ fun EditCustomerDialog(
                 OutlinedTextField(
                     value = mobile,
                     onValueChange = { mobile = it },
-                    label = { Text("Contact Mobile (10 Digits) *") },
+                    label = { Text("Contact Mobile (Optional, 10 Digits)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     trailingIcon = {
                         IconButton(onClick = {
@@ -1238,7 +1240,7 @@ fun EditCustomerDialog(
                         onDismiss()
                     }
                 },
-                enabled = name.isNotBlank() && mobile.isNotBlank()
+                enabled = name.isNotBlank()
             ) {
                 Text("Update Customer")
             }
@@ -1717,7 +1719,7 @@ fun AddCustomerDialog(
                 OutlinedTextField(
                     value = formState.mobile,
                     onValueChange = { viewModel.updateCustomerForm { s -> s.copy(mobile = it) } },
-                    label = { Text("Contact Mobile (10 Digits) *") },
+                    label = { Text("Contact Mobile (Optional, 10 Digits)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     isError = formState.mobileError != null,
                     supportingText = formState.mobileError?.let { { Text(it) } },

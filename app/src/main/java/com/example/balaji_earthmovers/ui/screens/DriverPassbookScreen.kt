@@ -73,6 +73,8 @@ import com.example.balaji_earthmovers.ui.theme.AmberPrimary
 import com.example.balaji_earthmovers.ui.theme.InfoBlue
 import com.example.balaji_earthmovers.ui.theme.ProfitGreen
 import com.example.balaji_earthmovers.ui.util.DatePickerField
+import com.example.balaji_earthmovers.ui.util.DropdownOption
+import com.example.balaji_earthmovers.ui.util.ProfessionalDropdownField
 import com.example.balaji_earthmovers.ui.viewmodel.BalajiViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -395,35 +397,19 @@ fun DriverPayoutDialog(
                 )
 
                 // Transaction Type Dropdown
-                ExposedDropdownMenuBox(
-                    expanded = typeExpanded,
-                    onExpandedChange = { typeExpanded = it }
-                ) {
-                    OutlinedTextField(
-                        value = formState.transactionType.name,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Payout Category") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeExpanded) },
-                        modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth()
-                    )
-                    ExposedDropdownMenu(
-                        expanded = typeExpanded,
-                        onDismissRequest = { typeExpanded = false }
-                    ) {
-                        DriverTransactionType.values().forEach { type ->
-                            DropdownMenuItem(
-                                text = { Text(type.name) },
-                                onClick = {
-                                    viewModel.updateDriverPayoutForm { s -> s.copy(transactionType = type) }
-                                    typeExpanded = false
-                                }
-                            )
-                        }
-                    }
+                val payoutOptions = remember {
+                    DriverTransactionType.entries.map { DropdownOption(value = it, label = it.name) }
                 }
+                ProfessionalDropdownField(
+                    label = "Payout Category",
+                    options = payoutOptions,
+                    selectedValue = formState.transactionType,
+                    searchable = false,
+                    onOptionSelected = { type ->
+                        viewModel.updateDriverPayoutForm { s -> s.copy(transactionType = type) }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 // Amount
                 OutlinedTextField(

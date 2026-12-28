@@ -21,21 +21,25 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.TrendingDown
@@ -78,7 +82,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -91,7 +97,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.balaji_earthmovers.R
 import com.example.balaji_earthmovers.data.local.entity.CustomerEntity
 import com.example.balaji_earthmovers.data.local.entity.DriverEntity
+import com.example.balaji_earthmovers.ui.screens.AddCustomerDialog
+import com.example.balaji_earthmovers.ui.screens.AddDriverDialog
 import com.example.balaji_earthmovers.ui.screens.AddExpenseDialog
+import com.example.balaji_earthmovers.ui.screens.AddIncomePaymentDialog
 import com.example.balaji_earthmovers.ui.screens.AppLockScreen
 import com.example.balaji_earthmovers.ui.screens.AppSplashScreen
 import com.example.balaji_earthmovers.ui.screens.CustomerAgingScreen
@@ -104,7 +113,10 @@ import com.example.balaji_earthmovers.ui.screens.FleetWorkScreen
 import com.example.balaji_earthmovers.ui.screens.LedgerScreen
 import com.example.balaji_earthmovers.ui.screens.ReportsScreen
 import com.example.balaji_earthmovers.ui.screens.SettingsScreen
+import com.example.balaji_earthmovers.ui.screens.VehicleFormDialog
 import com.example.balaji_earthmovers.ui.screens.WorkEntryDialog
+import com.example.balaji_earthmovers.ui.theme.ExpenseRed
+import com.example.balaji_earthmovers.ui.theme.ProfitGreen
 import com.example.balaji_earthmovers.ui.util.AppStrings
 import com.example.balaji_earthmovers.ui.util.LocalStrings
 import com.example.balaji_earthmovers.ui.viewmodel.BalajiViewModel
@@ -116,6 +128,7 @@ sealed class NavItem(val route: String, val icon: ImageVector) {
     object Work : NavItem("work", Icons.Default.Assignment)
     object Customer : NavItem("customer", Icons.Default.People)
     object Driver : NavItem("driver", Icons.Default.Person)
+    object Expense : NavItem("expense", Icons.Default.TrendingDown)
     object Ledger : NavItem("ledger", Icons.Default.AccountBalanceWallet)
     object Report : NavItem("report", Icons.Default.Assessment)
     object Calendar : NavItem("calendar", Icons.Default.CalendarMonth)
@@ -140,8 +153,13 @@ fun MainErpApp(
     var viewingPassbookCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
     var isViewingAgingScreen by remember { mutableStateOf(false) }
 
+    var showQuickAddDialog by remember { mutableStateOf(false) }
     var showWorkEntryDialog by remember { mutableStateOf(false) }
+    var showAddVehicleDialog by remember { mutableStateOf(false) }
+    var showAddDriverDialog by remember { mutableStateOf(false) }
+    var showAddCustomerDialog by remember { mutableStateOf(false) }
     var showExpenseDialog by remember { mutableStateOf(false) }
+    var showIncomeDialog by remember { mutableStateOf(false) }
     var workEntryDate by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     val context = LocalContext.current
@@ -177,8 +195,13 @@ fun MainErpApp(
         BackHandler(enabled = true) {
             when {
                 showHamburgerMenu -> showHamburgerMenu = false
+                showQuickAddDialog -> showQuickAddDialog = false
                 showWorkEntryDialog -> showWorkEntryDialog = false
+                showAddVehicleDialog -> showAddVehicleDialog = false
+                showAddDriverDialog -> showAddDriverDialog = false
+                showAddCustomerDialog -> showAddCustomerDialog = false
                 showExpenseDialog -> showExpenseDialog = false
+                showIncomeDialog -> showIncomeDialog = false
                 isViewingSettings -> isViewingSettings = false
                 isViewingLedger -> isViewingLedger = false
                 viewingPassbookDriver != null -> viewingPassbookDriver = null
@@ -245,12 +268,10 @@ fun MainErpApp(
                     topBar = {
                         BalajiTopBar(
                             viewModel = viewModel,
-                            onOpenSettings = { isViewingSettings = true },
                             onOpenMenu = { showHamburgerMenu = true }
                         )
                     },
                     bottomBar = {
-                        // Keep the most-used modules available on the main navigation bar.
                         NavigationBar(
                             containerColor = MaterialTheme.colorScheme.surface,
                             tonalElevation = 0.dp,
@@ -302,7 +323,6 @@ fun MainErpApp(
                                 )
                             }
 
-                            // 5th Navigation Item: Menu (moved down next to Khata)
                             NavigationBarItem(
                                 icon = {
                                     Icon(
@@ -328,11 +348,11 @@ fun MainErpApp(
                         }
                     }
                 ) { padding ->
-                    // Horizontal swipe navigation across screens (e.g. Vehicle -> Work -> Vehicle)
                     val swipeScreens = listOf(
                         NavItem.Dashboard,
                         NavItem.Work,
                         NavItem.Customer,
+                        NavItem.Expense,
                         NavItem.Ledger,
                         NavItem.Vehicle,
                         NavItem.Driver,
@@ -348,7 +368,6 @@ fun MainErpApp(
                                 detectHorizontalDragGestures(
                                     onDragEnd = {
                                         if (dragAccumulator > 120f) {
-                                            // Slided screen to the right -> switch to adjacent screen
                                             val idx = swipeScreens.indexOf(currentTab)
                                             if (idx > 0) {
                                                 currentTab = swipeScreens[idx - 1]
@@ -356,7 +375,6 @@ fun MainErpApp(
                                                 currentTab = swipeScreens.last()
                                             }
                                         } else if (dragAccumulator < -120f) {
-                                            // Slided screen to the left -> switch to adjacent screen
                                             val idx = swipeScreens.indexOf(currentTab)
                                             if (idx >= 0 && idx < swipeScreens.size - 1) {
                                                 currentTab = swipeScreens[idx + 1]
@@ -385,7 +403,9 @@ fun MainErpApp(
                                     showWorkEntryDialog = true
                                 },
                                 onOpenExpenseDialog = { showExpenseDialog = true },
-                                onOpenLedger = { isViewingLedger = true }
+                                onOpenLedger = { isViewingLedger = true },
+                                onOpenQuickAdd = { showQuickAddDialog = true },
+                                onNavigateToCalendar = { currentTab = NavItem.Calendar }
                             )
                             NavItem.Vehicle -> FleetWorkScreen(
                                 viewModel = viewModel,
@@ -425,9 +445,15 @@ fun MainErpApp(
                                 onNavigateToAging = { isViewingAgingScreen = true },
                                 initialTab = 0
                             )
+                            NavItem.Expense -> LedgerScreen(
+                                viewModel = viewModel,
+                                onBack = null,
+                                initialTab = 0
+                            )
                             NavItem.Ledger -> LedgerScreen(
                                 viewModel = viewModel,
-                                onBack = null
+                                onBack = null,
+                                initialTab = 1
                             )
                             NavItem.Calendar -> CalendarScreen(
                                 viewModel = viewModel,
@@ -452,40 +478,6 @@ fun MainErpApp(
                 containerColor = MaterialTheme.colorScheme.surface,
                 shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
             ) {
-                var quickMenuExpanded by remember { mutableStateOf(false) }
-                var selectedQuickModule by remember { mutableStateOf("") }
-
-                val quickModules = listOf(
-                    Triple("Vehicles / गाड्या (मशिनरी)", Icons.Default.DirectionsCar) {
-                        currentTab = NavItem.Vehicle
-                        showHamburgerMenu = false
-                    },
-                    Triple("Drivers / चालक (पगार)", Icons.Default.Person) {
-                        currentTab = NavItem.Driver
-                        showHamburgerMenu = false
-                    },
-                    Triple("Customers / ग्राहक यादी", Icons.Default.People) {
-                        currentTab = NavItem.Customer
-                        showHamburgerMenu = false
-                    },
-                    Triple("Work / कामे नोंदणी", Icons.Default.Assignment) {
-                        currentTab = NavItem.Work
-                        showHamburgerMenu = false
-                    },
-                    Triple("Calendar / व्यवहार दिनदर्शिका", Icons.Default.CalendarMonth) {
-                        currentTab = NavItem.Calendar
-                        showHamburgerMenu = false
-                    },
-                    Triple("Income / जमा (उत्पन्न)", Icons.Default.TrendingUp) {
-                        currentTab = NavItem.Ledger
-                        showHamburgerMenu = false
-                    },
-                    Triple("Expense / खर्च नोंद", Icons.Default.TrendingDown) {
-                        currentTab = NavItem.Ledger
-                        showHamburgerMenu = false
-                    }
-                )
-
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -509,7 +501,7 @@ fun MainErpApp(
                             color = MaterialTheme.colorScheme.primaryContainer
                         ) {
                             Text(
-                                "Quick Access",
+                                "Navigation",
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -518,151 +510,116 @@ fun MainErpApp(
                         }
                     }
 
-                    // ==================== 100% WIDTH QUICK MENU DROPDOWN ====================
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(Icons.Default.Bolt, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                                Text("Quick Menu / जलद मेनू", fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = MaterialTheme.colorScheme.primary)
-                            }
-
-                            ExposedDropdownMenuBox(
-                                expanded = quickMenuExpanded,
-                                onExpandedChange = { quickMenuExpanded = it },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                OutlinedTextField(
-                                    value = selectedQuickModule.ifBlank { "Select Quick Module (थेट जा...)" },
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = quickMenuExpanded) },
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
-                                    ),
-                                    modifier = Modifier
-                                        .menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
-                                        .fillMaxWidth()
-                                )
-                                ExposedDropdownMenu(
-                                    expanded = quickMenuExpanded,
-                                    onDismissRequest = { quickMenuExpanded = false },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    quickModules.forEach { (label, icon, action) ->
-                                        DropdownMenuItem(
-                                            text = { Text(label, fontWeight = FontWeight.Medium) },
-                                            leadingIcon = { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                                            onClick = {
-                                                selectedQuickModule = label
-                                                quickMenuExpanded = false
-                                                action()
-                                            },
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
 
-                    // ==================== PROFESSIONAL RESPONSIVE MODULE CARDS ====================
+                    // ==================== SINGLE NAVIGATION MENU MODULES ====================
                     val menuModules = listOf(
-                        MenuCardItem(
-                            icon = Icons.Default.DirectionsCar,
-                            title = "Vehicles & Machinery",
-                            subtitle = "JCB, Poclain, Tractors, Service hours & maintenance",
-                            badge = "Fleet",
-                            onClick = {
-                                currentTab = NavItem.Vehicle
-                                showHamburgerMenu = false
-                            }
-                        ),
-                        MenuCardItem(
-                            icon = Icons.Default.Person,
-                            title = "Drivers Directory",
-                            subtitle = "Driver profiles, salaries, advances & passbook",
-                            badge = "Staff",
-                            onClick = {
-                                currentTab = NavItem.Driver
-                                showHamburgerMenu = false
-                            }
-                        ),
-                        MenuCardItem(
-                            icon = Icons.Default.Assessment,
-                            title = "Business Reports",
-                            subtitle = "Filtered vehicle, driver & customer statements",
-                            badge = "Reports",
-                            onClick = {
-                                currentTab = NavItem.Report
-                                showHamburgerMenu = false
-                            }
-                        ),
-                        MenuCardItem(
-                            icon = Icons.Default.CalendarMonth,
-                            title = "Calendar & Transactions",
-                            subtitle = "View daily work, income, expenses and driver payouts",
-                            badge = "Calendar",
-                            onClick = {
-                                currentTab = NavItem.Calendar
-                                showHamburgerMenu = false
-                            }
-                        ),
-                        MenuCardItem(
-                            icon = Icons.Default.Storage,
-                            title = "Data, Storage & Backup",
-                            subtitle = "Export JSON, import database, secure local backup",
-                            badge = "Backup",
-                            onClick = {
-                                showHamburgerMenu = false
-                                isViewingSettings = true
-                            }
-                        ),
-                        MenuCardItem(
-                            icon = Icons.Default.Settings,
-                            title = "App Settings & Profile",
-                            subtitle = "Business name, owner info, themes & security PIN",
-                            badge = "Config",
-                            onClick = {
-                                showHamburgerMenu = false
-                                isViewingSettings = true
-                            }
-                        ),
-                        MenuCardItem(
-                            icon = Icons.Default.Lock,
-                            title = "Lock App",
-                            subtitle = "Instantly secure session with PIN protection",
-                            badge = "Security",
-                            onClick = {
-                                showHamburgerMenu = false
-                                isAppUnlocked = false
-                            }
-                        )
+                        MenuCardItem("Dashboard") {
+                            currentTab = NavItem.Dashboard
+                            showHamburgerMenu = false
+                        },
+                        MenuCardItem("Work") {
+                            currentTab = NavItem.Work
+                            showHamburgerMenu = false
+                        },
+                        MenuCardItem("Expenses") {
+                            currentTab = NavItem.Expense
+                            showHamburgerMenu = false
+                        },
+                        MenuCardItem("Income") {
+                            currentTab = NavItem.Ledger
+                            showHamburgerMenu = false
+                        },
+                        MenuCardItem("Customers") {
+                            currentTab = NavItem.Customer
+                            showHamburgerMenu = false
+                        },
+                        MenuCardItem("Vehicles") {
+                            currentTab = NavItem.Vehicle
+                            showHamburgerMenu = false
+                        },
+                        MenuCardItem("Drivers") {
+                            currentTab = NavItem.Driver
+                            showHamburgerMenu = false
+                        },
+                        MenuCardItem("Calendar") {
+                            currentTab = NavItem.Calendar
+                            showHamburgerMenu = false
+                        },
+                        MenuCardItem("Reports") {
+                            currentTab = NavItem.Report
+                            showHamburgerMenu = false
+                        },
+                        MenuCardItem("Backup") {
+                            showHamburgerMenu = false
+                            isViewingSettings = true
+                        },
+                        MenuCardItem("Settings") {
+                            showHamburgerMenu = false
+                            isViewingSettings = true
+                        },
+                        MenuCardItem("Lock App") {
+                            showHamburgerMenu = false
+                            isAppUnlocked = false
+                        }
                     )
 
-                    menuModules.forEach { item ->
-                        ProfessionalMenuCard(item)
+                    menuModules.chunked(2).forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            rowItems.forEach { item ->
+                                ProfessionalMenuCard(
+                                    item = item,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
                 }
             }
+        }
+
+        if (showQuickAddDialog) {
+            QuickAddCardDialog(
+                onDismiss = { showQuickAddDialog = false },
+                onAddWork = {
+                    showQuickAddDialog = false
+                    workEntryDate = System.currentTimeMillis()
+                    showWorkEntryDialog = true
+                },
+                onAddVehicle = {
+                    showQuickAddDialog = false
+                    showAddVehicleDialog = true
+                },
+                onAddDriver = {
+                    showQuickAddDialog = false
+                    showAddDriverDialog = true
+                },
+                onAddCustomer = {
+                    showQuickAddDialog = false
+                    showAddCustomerDialog = true
+                },
+                onAddExpense = {
+                    showQuickAddDialog = false
+                    showExpenseDialog = true
+                },
+                onAddIncome = {
+                    showQuickAddDialog = false
+                    showIncomeDialog = true
+                },
+                onOpenCalendar = {
+                    showQuickAddDialog = false
+                    currentTab = NavItem.Calendar
+                },
+                onOpenReports = {
+                    showQuickAddDialog = false
+                    currentTab = NavItem.Report
+                }
+            )
         }
 
         if (showWorkEntryDialog) {
@@ -673,11 +630,129 @@ fun MainErpApp(
             )
         }
 
+        if (showAddVehicleDialog) {
+            VehicleFormDialog(
+                vehicleToEdit = null,
+                viewModel = viewModel,
+                onDismiss = { showAddVehicleDialog = false }
+            )
+        }
+
+        if (showAddDriverDialog) {
+            AddDriverDialog(
+                viewModel = viewModel,
+                onDismiss = { showAddDriverDialog = false }
+            )
+        }
+
+        if (showAddCustomerDialog) {
+            AddCustomerDialog(
+                viewModel = viewModel,
+                onDismiss = { showAddCustomerDialog = false }
+            )
+        }
+
         if (showExpenseDialog) {
             AddExpenseDialog(
                 viewModel = viewModel,
                 onDismiss = { showExpenseDialog = false }
             )
+        }
+
+        if (showIncomeDialog) {
+            AddIncomePaymentDialog(
+                viewModel = viewModel,
+                onDismiss = { showIncomeDialog = false }
+            )
+        }
+    }
+}
+
+@Composable
+fun QuickAddCardDialog(
+    onDismiss: () -> Unit,
+    onAddWork: () -> Unit,
+    onAddVehicle: () -> Unit,
+    onAddDriver: () -> Unit,
+    onAddCustomer: () -> Unit,
+    onAddExpense: () -> Unit,
+    onAddIncome: () -> Unit,
+    onOpenCalendar: () -> Unit,
+    onOpenReports: () -> Unit
+) {
+    data class QuickAddItem(
+        val title: String,
+        val accent: Color,
+        val onClick: () -> Unit
+    )
+
+    val items = listOf(
+        QuickAddItem("Work", MaterialTheme.colorScheme.primary, onAddWork),
+        QuickAddItem("Vehicle", MaterialTheme.colorScheme.secondary, onAddVehicle),
+        QuickAddItem("Driver", MaterialTheme.colorScheme.tertiary, onAddDriver),
+        QuickAddItem("Customer", MaterialTheme.colorScheme.primary, onAddCustomer),
+        QuickAddItem("Expense", ExpenseRed, onAddExpense),
+        QuickAddItem("Income", ProfitGreen, onAddIncome),
+        QuickAddItem("Calendar", MaterialTheme.colorScheme.secondary, onOpenCalendar),
+        QuickAddItem("Reports", MaterialTheme.colorScheme.tertiary, onOpenReports)
+    )
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Quick Add", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "Close", modifier = Modifier.size(20.dp))
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+
+                items.chunked(2).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        rowItems.forEach { item ->
+                            Surface(
+                                onClick = item.onClick,
+                                shape = RoundedCornerShape(12.dp),
+                                color = item.accent.copy(alpha = 0.08f),
+                                border = BorderStroke(1.dp, item.accent.copy(alpha = 0.2f)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(52.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                    Text(
+                                        item.title,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 14.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -686,12 +761,11 @@ fun MainErpApp(
  * Compact, unified top bar stuck to the top of the screen:
  * - Logo (38dp)
  * - Dynamic Business Name + Owner Name
- * - Settings icon + Instagram-style 3 horizontal lines (Menu)
+ * - Single Instagram-style 3 horizontal lines navigation button (Menu)
  */
 @Composable
 fun BalajiTopBar(
     viewModel: BalajiViewModel,
-    onOpenSettings: () -> Unit,
     onOpenMenu: () -> Unit
 ) {
     val businessName by viewModel.businessName.collectAsState()
@@ -742,112 +816,53 @@ fun BalajiTopBar(
                     )
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = onOpenSettings,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Settings,
-                        contentDescription = "Settings",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                IconButton(
-                    onClick = onOpenMenu,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Menu,
-                        contentDescription = "Menu",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+            IconButton(
+                onClick = onOpenMenu,
+                modifier = Modifier.size(38.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Menu,
+                    contentDescription = "Menu",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(26.dp)
+                )
             }
         }
     }
 }
 
 data class MenuCardItem(
-    val icon: ImageVector,
     val title: String,
-    val subtitle: String,
-    val badge: String,
     val onClick: () -> Unit
 )
 
 @Composable
-fun ProfessionalMenuCard(item: MenuCardItem) {
+fun ProfessionalMenuCard(
+    item: MenuCardItem,
+    modifier: Modifier = Modifier
+) {
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .height(52.dp)
             .clickable(onClick = item.onClick),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Row(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .fillMaxSize()
+                .padding(horizontal = 12.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(42.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = item.title,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(item.title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant
-                        ) {
-                            Text(
-                                item.badge,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    Text(
-                        item.subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-            Icon(
-                Icons.Default.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                modifier = Modifier.size(18.dp)
+            Text(
+                text = item.title,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
             )
         }
     }

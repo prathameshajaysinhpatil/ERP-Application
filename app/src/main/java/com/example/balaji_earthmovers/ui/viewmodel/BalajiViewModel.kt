@@ -52,6 +52,8 @@ data class WorkFormState(
     val driverError: String? = null,
     val selectedCustomerId: String = "",
     val customerError: String? = null,
+    val isNewCustomer: Boolean = false,
+    val newCustomerName: String = "",
     val isFixedAmount: Boolean = false,
     val fixedAmount: String = "",
     val fixedAmountError: String? = null,
@@ -85,12 +87,11 @@ data class WorkFormState(
         get() = workName.isNotBlank() &&
                 selectedVehicleId.isNotBlank() &&
                 selectedDriverId.isNotBlank() &&
-                selectedCustomerId.isNotBlank() &&
+                (if (isNewCustomer) newCustomerName.isNotBlank() else selectedCustomerId.isNotBlank() && customerError == null) &&
                 (if (isFixedAmount) (fixedAmount.toDoubleOrNull() ?: 0.0) > 0.0 else (totalHours.toDoubleOrNull() ?: 0.0) > 0.0 && (hourlyRate.toDoubleOrNull() ?: 0.0) >= 0.0) &&
                 workNameError == null &&
                 vehicleError == null &&
                 driverError == null &&
-                customerError == null &&
                 (if (isFixedAmount) fixedAmountError == null else totalHoursError == null && hourlyRateError == null) &&
                 initialPaidError == null
 }
@@ -163,7 +164,6 @@ data class CustomerFormState(
 ) {
     val isValid: Boolean
         get() = name.isNotBlank() &&
-                mobile.matches(Regex("^[6-9]\\d{9}$")) &&
                 (gstin.isBlank() || gstin.matches(Regex("^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$"))) &&
                 nameError == null && mobileError == null && gstinError == null
 }
@@ -415,11 +415,36 @@ class BalajiViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 val workEndTime = workDateCalendar.timeInMillis
 
+                val resolvedCustomerId: String
+                val newCustomerToInsert: CustomerEntity?
+                if (state.isNewCustomer) {
+                    val trimmedName = state.newCustomerName.trim()
+                    val existing = allCustomers.value.find {
+                        it.name.equals(trimmedName, ignoreCase = true)
+                    }
+                    if (existing != null) {
+                        resolvedCustomerId = existing.id
+                        newCustomerToInsert = null
+                    } else {
+                        val created = CustomerEntity(
+                            name = trimmedName,
+                            mobileNumber = "",
+                            address = "",
+                            gstin = ""
+                        )
+                        resolvedCustomerId = created.id
+                        newCustomerToInsert = created
+                    }
+                } else {
+                    resolvedCustomerId = state.selectedCustomerId
+                    newCustomerToInsert = null
+                }
+
                 val work = WorkEntity(
                     workName = state.workName.trim(),
                     vehicleId = state.selectedVehicleId,
                     driverId = state.selectedDriverId,
-                    customerId = state.selectedCustomerId,
+                    customerId = resolvedCustomerId,
                     date = dateMillis,
                     startTime = workEndTime - (hours.coerceAtLeast(1.0) * 3600 * 1000).toLong(),
                     endTime = workEndTime,
@@ -434,11 +459,17 @@ class BalajiViewModel(application: Application) : AndroidViewModel(application) 
                     work = work,
                     initialPaidAmount = paid,
                     paymentMode = state.paymentMode,
-                    referenceId = state.transactionRef.trim()
+                    referenceId = state.transactionRef.trim(),
+                    newCustomer = newCustomerToInsert
                 )
 
                 _workFormState.value = WorkFormState()
-                _uiEvents.emit("Work recorded successfully!")
+                _uiEvents.emit(
+                    if (newCustomerToInsert != null)
+                        "Work & new customer \"${newCustomerToInsert.name}\" saved!"
+                    else
+                        "Work recorded successfully!"
+                )
                 onSuccess()
             } catch (e: Exception) {
                 _uiEvents.emit("Failed to record work: ${e.localizedMessage}")

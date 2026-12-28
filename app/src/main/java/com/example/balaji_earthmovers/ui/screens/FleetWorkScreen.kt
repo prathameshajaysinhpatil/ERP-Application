@@ -89,6 +89,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -927,7 +928,6 @@ fun VehicleFormDialog(
 ) {
     val context = LocalContext.current
     var name by remember { mutableStateOf(vehicleToEdit?.vehicleName ?: "") }
-    var number by remember { mutableStateOf(vehicleToEdit?.vehicleNumber ?: "") }
     var model by remember { mutableStateOf(vehicleToEdit?.model ?: "") }
     var workedHours by remember { mutableStateOf(vehicleToEdit?.workedHours?.toString() ?: "0.0") }
     var imageUri by remember { mutableStateOf(vehicleToEdit?.imageUri) }
@@ -962,25 +962,23 @@ fun VehicleFormDialog(
     }
     var nameDropdownExpanded by remember { mutableStateOf(false) }
 
-    val districtCodePresets = listOf(
-        "MH-09" to "Kolhapur",
-        "MH-12" to "Pune",
-        "MH-14" to "Pimpri-Chinchwad",
-        "MH-10" to "Sangli",
-        "MH-11" to "Satara",
-        "MH-13" to "Solapur",
-        "MH-08" to "Ratnagiri",
-        "MH-20" to "Chh. Sambhajinagar",
-        "MH-05" to "Kalyan",
-        "MH-06" to "Mumbai",
-        "MH-45" to "Akluj",
-        "MH-50" to "Karad",
-        "KA-22" to "Belgaum",
-        "KA-28" to "Bijapur",
-        "GA-01" to "Goa North",
-        "GJ-01" to "Ahmedabad"
-    )
-    var codeDropdownExpanded by remember { mutableStateOf(false) }
+    fun parseMh09Parts(raw: String): Pair<String, String> {
+        val cleaned = raw.trim().uppercase()
+        val match = Regex("^(?:[A-Z]{2}[\\s-]?\\d{1,2}[\\s-]?)?([A-Z]{1,2})[\\s-]*(\\d{1,4})$").find(cleaned)
+        if (match != null) {
+            return match.groupValues[1] to match.groupValues[2]
+        }
+        val lettersOnly = cleaned.filter { it.isLetter() }.takeLast(2)
+        val digitsOnly = cleaned.filter { it.isDigit() }.takeLast(4)
+        return lettersOnly to digitsOnly
+    }
+
+    val initialParts = remember(vehicleToEdit) {
+        if (vehicleToEdit != null) parseMh09Parts(vehicleToEdit.vehicleNumber) else "" to ""
+    }
+    var seriesLetters by remember { mutableStateOf(initialParts.first) }
+    var regDigits by remember { mutableStateOf(initialParts.second) }
+    val fullVehicleNumber = "MH-09-${seriesLetters.uppercase()}-$regDigits"
     var showOcrScanner by remember { mutableStateOf(false) }
 
     if (showOcrScanner) {
@@ -989,7 +987,9 @@ fun VehicleFormDialog(
             onDismiss = { showOcrScanner = false },
             onDataExtracted = { scanned ->
                 if (scanned.vehicleNumber.isNotBlank()) {
-                    number = scanned.vehicleNumber
+                    val (letters, digits) = parseMh09Parts(scanned.vehicleNumber)
+                    if (letters.isNotBlank()) seriesLetters = letters
+                    if (digits.isNotBlank()) regDigits = digits
                 }
                 if (scanned.name.isNotBlank()) {
                     val matchedPreset = vehicleTypePresets.find { it.contains(scanned.name, ignoreCase = true) }
@@ -1122,41 +1122,59 @@ fun VehicleFormDialog(
                     )
                 }
 
-                // Vehicle Number with RTO State & District dropdown
-                ExposedDropdownMenuBox(
-                    expanded = codeDropdownExpanded,
-                    onExpandedChange = { codeDropdownExpanded = it }
-                ) {
-                    OutlinedTextField(
-                        value = number,
-                        onValueChange = { number = it.uppercase() },
-                        label = { Text("Vehicle Number *") },
-                        placeholder = { Text("e.g. MH-09-FJ-8359") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = codeDropdownExpanded) },
-                        supportingText = { Text("Select state/district RTO code or type directly") },
-                        modifier = Modifier
-                            .menuAnchor(MenuAnchorType.PrimaryEditable, true)
-                            .fillMaxWidth()
+                // Vehicle Number: Fixed Maharashtra (MH) & District 09 (Kolhapur)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        "Vehicle Number (Maharashtra - District 09) *",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    ExposedDropdownMenu(
-                        expanded = codeDropdownExpanded,
-                        onDismissRequest = { codeDropdownExpanded = false }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        districtCodePresets.forEach { (code, district) ->
-                            DropdownMenuItem(
-                                text = { Text("$code ($district)") },
-                                onClick = {
-                                    val currentText = number.trim()
-                                    val parts = currentText.split("-")
-                                    val suffix = if (parts.size >= 3) {
-                                        parts.drop(2).joinToString("-")
-                                    } else ""
-                                    number = if (suffix.isNotBlank()) "$code-$suffix" else "$code-"
-                                    codeDropdownExpanded = false
-                                }
-                            )
-                        }
+                        OutlinedTextField(
+                            value = "MH-09",
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("State/Dist") },
+                            singleLine = true,
+                            modifier = Modifier.weight(0.95f)
+                        )
+                        OutlinedTextField(
+                            value = seriesLetters,
+                            onValueChange = { input ->
+                                seriesLetters = input.filter { it.isLetter() }.uppercase().take(2)
+                            },
+                            label = { Text("Letters *") },
+                            placeholder = { Text("FJ") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                            modifier = Modifier.weight(0.95f)
+                        )
+                        OutlinedTextField(
+                            value = regDigits,
+                            onValueChange = { input ->
+                                regDigits = input.filter { it.isDigit() }.take(4)
+                            },
+                            label = { Text("Number *") },
+                            placeholder = { Text("8359") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1.2f)
+                        )
                     }
+                    Text(
+                        text = if (seriesLetters.length == 2 && regDigits.isNotBlank()) {
+                            "Final Number: $fullVehicleNumber"
+                        } else {
+                            "Fixed prefix MH-09 • Enter 2 letters & up to 4 digits (e.g. FJ 8359)"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
 
                 OutlinedTextField(
@@ -1182,7 +1200,7 @@ fun VehicleFormDialog(
                     if (vehicleToEdit == null) {
                         val newV = VehicleEntity(
                             vehicleName = name.trim(),
-                            vehicleNumber = number.trim().uppercase(),
+                            vehicleNumber = fullVehicleNumber,
                             model = model.trim(),
                             workedHours = hrs,
                             lastServiceHours = hrs,
@@ -1193,7 +1211,7 @@ fun VehicleFormDialog(
                     } else {
                         val updated = vehicleToEdit.copy(
                             vehicleName = name.trim(),
-                            vehicleNumber = number.trim().uppercase(),
+                            vehicleNumber = fullVehicleNumber,
                             model = model.trim(),
                             workedHours = hrs,
                             purchaseDate = purchaseDate,
@@ -1202,7 +1220,7 @@ fun VehicleFormDialog(
                         viewModel.editVehicle(updated) { onDismiss() }
                     }
                 },
-                enabled = name.isNotBlank() && number.isNotBlank()
+                enabled = name.isNotBlank() && seriesLetters.length == 2 && regDigits.isNotBlank()
             ) {
                 Text(if (vehicleToEdit == null) "Save Vehicle" else "Update Vehicle")
             }

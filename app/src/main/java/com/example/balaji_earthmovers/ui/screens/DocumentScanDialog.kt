@@ -106,9 +106,6 @@ data class ScannedRecordData(
 )
 
 /**
- * Intelligent OCR Document Scanner dialog that allows capturing a photo
- * using device camera or gallery, extracts text and key business fields,
- * and allows the user to interactively select which text snippet goes where.
  * Intelligent OCR Document Scanner dialog upgraded with online free OCR API (https://ocr.space/)
  * and fallback to on-device ML Kit. Scanned text is populated into a dropdown menu for
  * intuitive user selection and field assignment.
@@ -131,9 +128,6 @@ fun DocumentScanDialog(
     var ocrSourceInfo by remember { mutableStateOf<String?>(null) }
     var isOnlineSource by remember { mutableStateOf(false) }
 
-    fun processBitmapWithOcr(bitmap: Bitmap) {
-        capturedBitmap = bitmap
-        isScanning = true
     // Dropdown selection state
     var selectedDropdownSnippet by remember { mutableStateOf("") }
     var isMasterDropdownExpanded by remember { mutableStateOf(false) }
@@ -152,14 +146,6 @@ fun DocumentScanDialog(
                     isOnlineSource = false
                     val parsed = parseDocumentText(text)
                     parsedData = parsed
-                    // Auto-fill directly and dismiss if parsed data has meaningful content
-                    if (parsed.name.isNotBlank() || parsed.mobileNumber.isNotBlank() || parsed.vehicleNumber.isNotBlank() || parsed.aadhaarNumber.isNotBlank() || parsed.hours.isNotBlank() || parsed.amount.isNotBlank()) {
-                        Toast.makeText(context, "Scanned & fields auto-filled! / माहिती आपोआप भरली गेली!", Toast.LENGTH_SHORT).show()
-                        onDataExtracted(parsed)
-                        onDismiss()
-                    } else {
-                        Toast.makeText(context, "Text scanned! Please verify or map fields below.", Toast.LENGTH_SHORT).show()
-                    }
                     Toast.makeText(context, "Scanned via ML Kit! Select text from dropdown.", Toast.LENGTH_SHORT).show()
                 }
                 .addOnFailureListener { e ->
@@ -270,12 +256,6 @@ fun DocumentScanDialog(
         }
     }
 
-    // Extract lines or tokens for manual field mapping
-    val textChunks = remember(recognizedText) {
-        recognizedText.split("\n", ",", ";", "|")
-            .map { it.trim() }
-            .filter { it.length >= 2 }
-            .distinct()
     // Extract all distinct lines and token chunks for the dropdowns
     val dropdownItems = remember(recognizedText) {
         if (recognizedText.isBlank()) emptyList()
@@ -320,7 +300,6 @@ fun DocumentScanDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    "Capture a photo using camera or choose from gallery. Then paste/type the slip text or select which snippet goes into which field.",
                     "Capture a photo using camera or choose from gallery. Powered by online OCR.Space API with dropdown text selection.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -407,7 +386,6 @@ fun DocumentScanDialog(
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                "Scanning document & auto-filling fields...",
                                 scanningStatusMessage.ifEmpty { "Scanning document & extracting text..." },
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
@@ -461,15 +439,9 @@ fun DocumentScanDialog(
                     maxLines = 5
                 )
 
-                // ==================== INTERACTIVE TEXT MAPPING ====================
-                // Lets the user tap detected text snippets and choose which field they belong to
-                if (textChunks.isNotEmpty()) {
                 // ==================== MASTER DROPDOWN FOR SCANNED TEXT ====================
                 if (dropdownItems.isNotEmpty()) {
                     Text(
-                        "Map Detected Text Snippets (कोणते मजकूर कुठे ठेवायचे):",
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp,
                         "Select Text from Dropdown (मजकूर ड्रॉपडाऊन मधून निवडा):",
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
@@ -478,7 +450,6 @@ fun DocumentScanDialog(
 
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f),
                         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
                         modifier = Modifier.fillMaxWidth()
@@ -486,15 +457,9 @@ fun DocumentScanDialog(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(8.dp),
                                 .padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            textChunks.take(8).forEach { snippet ->
-                                Card(
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(6.dp)
                             ExposedDropdownMenuBox(
                                 expanded = isMasterDropdownExpanded,
                                 onExpandedChange = { isMasterDropdownExpanded = it },
@@ -526,79 +491,22 @@ fun DocumentScanDialog(
                                     onDismissRequest = { isMasterDropdownExpanded = false },
                                     modifier = Modifier.heightIn(max = 280.dp)
                                 ) {
-                                    Column(modifier = Modifier.padding(8.dp)) {
-                                        Text(
-                                            "\"$snippet\"",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 13.sp,
-                                            color = MaterialTheme.colorScheme.onSurface
                                     dropdownItems.forEachIndexed { index, item ->
                                         DropdownMenuItem(
                                             text = {
-                                                Column {
-                                                    Text(
-                                                        text = "${index + 1}. $item",
-                                                        maxLines = 2,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                        style = MaterialTheme.typography.bodyMedium,
-                                                        fontWeight = if (item == selectedDropdownSnippet) FontWeight.Bold else FontWeight.Normal
-                                                    )
-                                                }
+                                                Text(
+                                                    text = "${index + 1}. $item",
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = if (item == selectedDropdownSnippet) FontWeight.Bold else FontWeight.Normal
+                                                )
                                             },
                                             onClick = {
                                                 selectedDropdownSnippet = item
                                                 isMasterDropdownExpanded = false
                                             }
                                         )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                                        ) {
-                                            AssistChip(
-                                                onClick = { parsedData = parsedData.copy(name = snippet) },
-                                                label = { Text("Name", fontSize = 10.sp) }
-                                            )
-                                            AssistChip(
-                                                onClick = {
-                                                    val cleanPhone = snippet.filter { it.isDigit() }
-                                                    parsedData = parsedData.copy(mobileNumber = cleanPhone)
-                                                },
-                                                label = { Text("Mobile", fontSize = 10.sp) }
-                                            )
-                                            if (targetType == "Vehicle" || targetType == "Work") {
-                                                AssistChip(
-                                                    onClick = { parsedData = parsedData.copy(vehicleNumber = snippet.uppercase()) },
-                                                    label = { Text("Vehicle No", fontSize = 10.sp) }
-                                                )
-                                            }
-                                            if (targetType == "Driver") {
-                                                AssistChip(
-                                                    onClick = { parsedData = parsedData.copy(aadhaarNumber = snippet.filter { it.isDigit() }) },
-                                                    label = { Text("Aadhaar", fontSize = 10.sp) }
-                                                )
-                                            }
-                                            if (targetType == "Work") {
-                                                AssistChip(
-                                                    onClick = {
-                                                        val amt = snippet.filter { it.isDigit() || it == '.' }
-                                                        parsedData = parsedData.copy(amount = amt)
-                                                    },
-                                                    label = { Text("Amount", fontSize = 10.sp) }
-                                                )
-                                                AssistChip(
-                                                    onClick = {
-                                                        val hrs = snippet.filter { it.isDigit() || it == '.' }
-                                                        parsedData = parsedData.copy(hours = hrs)
-                                                    },
-                                                    label = { Text("Hours", fontSize = 10.sp) }
-                                                )
-                                            }
-                                            AssistChip(
-                                                onClick = { parsedData = parsedData.copy(location = snippet) },
-                                                label = { Text("Location", fontSize = 10.sp) }
-                                            )
-                                        }
                                     }
                                 }
                             }
@@ -698,31 +606,6 @@ fun DocumentScanDialog(
                     }
                 }
 
-                // ==================== EDITABLE PREVIEW OF EXTRACTED FIELDS ====================
-                Text("Extracted Form Fields (Review or Edit below):", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                // Raw Full Text Field
-                OutlinedTextField(
-                    value = recognizedText,
-                    onValueChange = { text ->
-                        recognizedText = text
-                        parsedData = parseDocumentText(text)
-                    },
-                    label = { Text("Full Scanned / OCR Document Text") },
-                    placeholder = {
-                        Text(
-                            when (targetType) {
-                                "Customer" -> "e.g. Ramesh Patil, 9822123456, Kolhapur, GSTIN: 27AAAAA0000A1Z5"
-                                "Vehicle" -> "e.g. JCB 3DX, MH-09-EM-1234, 1500 hrs"
-                                "Driver" -> "e.g. Sachin Jadhav, 9823000000, Aadhaar: 1234 5678 9012"
-                                else -> "e.g. Site Work Kodoli, MH 09 AB 1234, 25 hrs @ 1200/hr, Paid: 5000"
-                            }
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2,
-                    maxLines = 4
-                )
-
                 // ==================== EDITABLE PREVIEW OF EXTRACTED FIELDS WITH INLINE DROPDOWNS ====================
                 Text(
                     "Extracted Form Fields (Review, Edit or Pick via Dropdown):",
@@ -741,63 +624,48 @@ fun DocumentScanDialog(
                             .padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OutlinedTextField(
                         OcrDropdownField(
                             label = "Name / Title",
                             value = parsedData.name,
                             onValueChange = { parsedData = parsedData.copy(name = it) },
-                            label = { Text("Name / Title") },
-                            modifier = Modifier.fillMaxWidth()
                             dropdownItems = dropdownItems
                         )
 
                         if (targetType != "Vehicle") {
-                            OutlinedTextField(
                             OcrDropdownField(
                                 label = "Mobile Number",
                                 value = parsedData.mobileNumber,
                                 onValueChange = { parsedData = parsedData.copy(mobileNumber = it) },
-                                label = { Text("Mobile Number") },
-                                modifier = Modifier.fillMaxWidth()
                                 dropdownItems = dropdownItems,
                                 transform = { it.filter { ch -> ch.isDigit() } }
                             )
                         }
 
                         if (targetType == "Vehicle" || targetType == "Work") {
-                            OutlinedTextField(
                             OcrDropdownField(
                                 label = "Vehicle Number",
                                 value = parsedData.vehicleNumber,
                                 onValueChange = { parsedData = parsedData.copy(vehicleNumber = it) },
-                                label = { Text("Vehicle Number") },
-                                modifier = Modifier.fillMaxWidth()
                                 dropdownItems = dropdownItems,
                                 transform = { it.uppercase() }
                             )
                         }
 
                         if (targetType == "Driver") {
-                            OutlinedTextField(
                             OcrDropdownField(
                                 label = "Aadhaar Number",
                                 value = parsedData.aadhaarNumber,
                                 onValueChange = { parsedData = parsedData.copy(aadhaarNumber = it) },
-                                label = { Text("Aadhaar Number") },
-                                modifier = Modifier.fillMaxWidth()
                                 dropdownItems = dropdownItems,
                                 transform = { it.filter { ch -> ch.isDigit() } }
                             )
                         }
 
                         if (targetType == "Customer") {
-                            OutlinedTextField(
                             OcrDropdownField(
                                 label = "GSTIN (Optional)",
                                 value = parsedData.gstin,
                                 onValueChange = { parsedData = parsedData.copy(gstin = it) },
-                                label = { Text("GSTIN (Optional)") },
-                                modifier = Modifier.fillMaxWidth()
                                 dropdownItems = dropdownItems,
                                 transform = { it.uppercase() }
                             )
@@ -808,34 +676,27 @@ fun DocumentScanDialog(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                OutlinedTextField(
                                 OcrDropdownField(
                                     label = "Hours",
                                     value = parsedData.hours,
                                     onValueChange = { parsedData = parsedData.copy(hours = it) },
-                                    label = { Text("Hours") },
                                     dropdownItems = dropdownItems,
                                     transform = { it.filter { ch -> ch.isDigit() || ch == '.' } },
                                     modifier = Modifier.weight(1f)
                                 )
-                                OutlinedTextField(
                                 OcrDropdownField(
                                     label = "Rate (₹/hr)",
                                     value = parsedData.rate,
                                     onValueChange = { parsedData = parsedData.copy(rate = it) },
-                                    label = { Text("Rate (₹/hr)") },
                                     dropdownItems = dropdownItems,
                                     transform = { it.filter { ch -> ch.isDigit() || ch == '.' } },
                                     modifier = Modifier.weight(1f)
                                 )
                             }
-                            OutlinedTextField(
                             OcrDropdownField(
                                 label = "Amount Paid / Fixed (₹)",
                                 value = parsedData.amount,
                                 onValueChange = { parsedData = parsedData.copy(amount = it) },
-                                label = { Text("Amount Paid / Fixed (₹)") },
-                                modifier = Modifier.fillMaxWidth()
                                 dropdownItems = dropdownItems,
                                 transform = { it.filter { ch -> ch.isDigit() || ch == '.' } }
                             )

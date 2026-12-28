@@ -66,6 +66,8 @@ import com.example.balaji_earthmovers.data.local.export.ReportRowData
 import com.example.balaji_earthmovers.ui.theme.ExpenseRed
 import com.example.balaji_earthmovers.ui.theme.InfoBlue
 import com.example.balaji_earthmovers.ui.theme.ProfitGreen
+import com.example.balaji_earthmovers.ui.util.DropdownOption
+import com.example.balaji_earthmovers.ui.util.ProfessionalDropdownField
 import com.example.balaji_earthmovers.ui.viewmodel.BalajiViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -193,56 +195,41 @@ fun ReportsScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 // Tier 1: Primary Filter Category (100% width)
-                ExposedDropdownMenuBox(
-                    expanded = categoryDropdownExpanded,
-                    onExpandedChange = { categoryDropdownExpanded = it },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    OutlinedTextField(
-                        value = selectedCategory.label,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Report Category / अहवाल प्रकार") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryDropdownExpanded) },
-                        leadingIcon = { Icon(Icons.Default.FilterList, contentDescription = null) },
-                        modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth()
-                    )
-                    ExposedDropdownMenu(
-                        expanded = categoryDropdownExpanded,
-                        onDismissRequest = { categoryDropdownExpanded = false }
-                    ) {
-                        ReportCategoryFilter.values().forEach { category ->
-                            DropdownMenuItem(
-                                text = { Text(category.label, fontWeight = if (selectedCategory == category) FontWeight.Bold else FontWeight.Normal) },
-                                onClick = {
-                                    selectedCategory = category
-                                    categoryDropdownExpanded = false
-                                    when (category) {
-                                        ReportCategoryFilter.ALL -> {
-                                            selectedVehicleId = null
-                                            selectedCustomerId = null
-                                            selectedDriverId = null
-                                        }
-                                        ReportCategoryFilter.VEHICLE -> {
-                                            selectedCustomerId = null
-                                            selectedDriverId = null
-                                        }
-                                        ReportCategoryFilter.CUSTOMER -> {
-                                            selectedVehicleId = null
-                                            selectedDriverId = null
-                                        }
-                                        ReportCategoryFilter.DRIVER -> {
-                                            selectedVehicleId = null
-                                            selectedCustomerId = null
-                                        }
-                                    }
-                                }
-                            )
-                        }
+                val categoryOptions = remember {
+                    ReportCategoryFilter.entries.map { cat ->
+                        DropdownOption(value = cat, label = cat.label)
                     }
                 }
+                ProfessionalDropdownField(
+                    label = "Report Category / अहवाल प्रकार",
+                    options = categoryOptions,
+                    selectedValue = selectedCategory,
+                    leadingIcon = Icons.Default.FilterList,
+                    searchable = false,
+                    onOptionSelected = { category ->
+                        selectedCategory = category
+                        when (category) {
+                            ReportCategoryFilter.ALL -> {
+                                selectedVehicleId = null
+                                selectedCustomerId = null
+                                selectedDriverId = null
+                            }
+                            ReportCategoryFilter.VEHICLE -> {
+                                selectedCustomerId = null
+                                selectedDriverId = null
+                            }
+                            ReportCategoryFilter.CUSTOMER -> {
+                                selectedVehicleId = null
+                                selectedDriverId = null
+                            }
+                            ReportCategoryFilter.DRIVER -> {
+                                selectedVehicleId = null
+                                selectedCustomerId = null
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 // Tier 2: Conditional Secondary Entity Dropdown (100% width) below Tier 1
                 when (selectedCategory) {
@@ -250,124 +237,55 @@ fun ReportsScreen(
                         // No second dropdown required for All Reports
                     }
                     ReportCategoryFilter.VEHICLE -> {
-                        val selVeh = allVehicles.find { it.id == selectedVehicleId }
-                        ExposedDropdownMenuBox(
-                            expanded = subDropdownExpanded,
-                            onExpandedChange = { subDropdownExpanded = it },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            OutlinedTextField(
-                                value = selVeh?.let { "${it.vehicleName} (${it.vehicleNumber})" } ?: "All Vehicles / सर्व वाहने",
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Select Vehicle / वाहन निवडा") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = subDropdownExpanded) },
-                                modifier = Modifier
-                                    .menuAnchor()
-                                    .fillMaxWidth()
-                            )
-                            ExposedDropdownMenu(
-                                expanded = subDropdownExpanded,
-                                onDismissRequest = { subDropdownExpanded = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("All Vehicles / सर्व वाहने") },
-                                    onClick = {
-                                        selectedVehicleId = null
-                                        subDropdownExpanded = false
-                                    }
-                                )
-                                allVehicles.forEach { v ->
-                                    DropdownMenuItem(
-                                        text = { Text("${v.vehicleName} (${v.vehicleNumber})") },
-                                        onClick = {
-                                            selectedVehicleId = v.id
-                                            subDropdownExpanded = false
-                                        }
-                                    )
+                        val vehicleOptions = remember(allVehicles) {
+                            listOf(DropdownOption<String?>(null, "All Vehicles / सर्व वाहने")) +
+                                allVehicles.map { v ->
+                                    DropdownOption<String?>(v.id, v.vehicleName, subtitle = v.vehicleNumber)
                                 }
-                            }
                         }
+                        val selVeh = allVehicles.find { it.id == selectedVehicleId }
+                        ProfessionalDropdownField(
+                            label = "Select Vehicle / वाहन निवडा",
+                            options = vehicleOptions,
+                            selectedValue = selectedVehicleId,
+                            displayText = selVeh?.let { "${it.vehicleName} (${it.vehicleNumber})" } ?: "All Vehicles / सर्व वाहने",
+                            onOptionSelected = { selectedVehicleId = it },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                     ReportCategoryFilter.CUSTOMER -> {
-                        val selCust = allCustomers.find { it.id == selectedCustomerId }
-                        ExposedDropdownMenuBox(
-                            expanded = subDropdownExpanded,
-                            onExpandedChange = { subDropdownExpanded = it },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            OutlinedTextField(
-                                value = selCust?.name ?: "All Customers / सर्व ग्राहक",
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Select Customer / ग्राहक निवडा") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = subDropdownExpanded) },
-                                modifier = Modifier
-                                    .menuAnchor()
-                                    .fillMaxWidth()
-                            )
-                            ExposedDropdownMenu(
-                                expanded = subDropdownExpanded,
-                                onDismissRequest = { subDropdownExpanded = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("All Customers / सर्व ग्राहक") },
-                                    onClick = {
-                                        selectedCustomerId = null
-                                        subDropdownExpanded = false
-                                    }
-                                )
-                                allCustomers.forEach { c ->
-                                    DropdownMenuItem(
-                                        text = { Text(c.name) },
-                                        onClick = {
-                                            selectedCustomerId = c.id
-                                            subDropdownExpanded = false
-                                        }
-                                    )
+                        val customerOptions = remember(allCustomers) {
+                            listOf(DropdownOption<String?>(null, "All Customers / सर्व ग्राहक")) +
+                                allCustomers.map { c ->
+                                    DropdownOption<String?>(c.id, c.name, subtitle = c.mobileNumber.ifBlank { null })
                                 }
-                            }
                         }
+                        val selCust = allCustomers.find { it.id == selectedCustomerId }
+                        ProfessionalDropdownField(
+                            label = "Select Customer / ग्राहक निवडा",
+                            options = customerOptions,
+                            selectedValue = selectedCustomerId,
+                            displayText = selCust?.name ?: "All Customers / सर्व ग्राहक",
+                            onOptionSelected = { selectedCustomerId = it },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                     ReportCategoryFilter.DRIVER -> {
-                        val selDriv = allDrivers.find { it.id == selectedDriverId }
-                        ExposedDropdownMenuBox(
-                            expanded = subDropdownExpanded,
-                            onExpandedChange = { subDropdownExpanded = it },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            OutlinedTextField(
-                                value = selDriv?.driverName ?: "All Drivers / सर्व चालक",
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Select Driver / चालक निवडा") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = subDropdownExpanded) },
-                                modifier = Modifier
-                                    .menuAnchor()
-                                    .fillMaxWidth()
-                            )
-                            ExposedDropdownMenu(
-                                expanded = subDropdownExpanded,
-                                onDismissRequest = { subDropdownExpanded = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("All Drivers / सर्व चालक") },
-                                    onClick = {
-                                        selectedDriverId = null
-                                        subDropdownExpanded = false
-                                    }
-                                )
-                                allDrivers.forEach { d ->
-                                    DropdownMenuItem(
-                                        text = { Text(d.driverName) },
-                                        onClick = {
-                                            selectedDriverId = d.id
-                                            subDropdownExpanded = false
-                                        }
-                                    )
+                        val driverOptions = remember(allDrivers) {
+                            listOf(DropdownOption<String?>(null, "All Drivers / सर्व चालक")) +
+                                allDrivers.map { d ->
+                                    DropdownOption<String?>(d.id, d.driverName, subtitle = d.mobileNumber.ifBlank { null })
                                 }
-                            }
                         }
+                        val selDriv = allDrivers.find { it.id == selectedDriverId }
+                        ProfessionalDropdownField(
+                            label = "Select Driver / चालक निवडा",
+                            options = driverOptions,
+                            selectedValue = selectedDriverId,
+                            displayText = selDriv?.driverName ?: "All Drivers / सर्व चालक",
+                            onOptionSelected = { selectedDriverId = it },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }

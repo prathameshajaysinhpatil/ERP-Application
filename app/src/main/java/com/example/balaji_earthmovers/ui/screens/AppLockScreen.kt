@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.balaji_earthmovers.R
 import com.example.balaji_earthmovers.ui.theme.ExpenseRed
-import com.example.balaji_earthmovers.ui.theme.ProfitGreen
 import com.example.balaji_earthmovers.ui.util.LocalStrings
 import com.example.balaji_earthmovers.ui.viewmodel.BalajiViewModel
 import kotlinx.coroutines.delay
@@ -113,7 +112,10 @@ fun AppLockScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(
+                if (isSuccessUnlocked) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
+                else MaterialTheme.colorScheme.background
+            )
             .scale(unlockScale.value)
             .alpha(unlockAlpha.value)
             .padding(24.dp),
@@ -149,7 +151,7 @@ fun AppLockScreen(
                 Icon(
                     if (isSuccessUnlocked) Icons.Default.LockOpen else Icons.Default.Lock,
                     contentDescription = null,
-                    tint = if (isSuccessUnlocked) ProfitGreen else MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .size(20.dp)
                         .rotate(lockIconRotation.value)
@@ -159,7 +161,7 @@ fun AppLockScreen(
                     text = if (isSuccessUnlocked) "Access Granted" else strings.enterAppPin,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (isSuccessUnlocked) ProfitGreen else MaterialTheme.colorScheme.onBackground
+                    color = if (isSuccessUnlocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
                 )
             }
 
@@ -182,7 +184,7 @@ fun AppLockScreen(
                 for (i in 0 until 4) {
                     val isFilled = i < enteredPin.length
                     val dotColor = when {
-                        isSuccessUnlocked -> ProfitGreen
+                        isSuccessUnlocked -> MaterialTheme.colorScheme.primary
                         isFilled -> MaterialTheme.colorScheme.primary
                         else -> MaterialTheme.colorScheme.surfaceVariant
                     }
@@ -193,7 +195,7 @@ fun AppLockScreen(
                             .background(dotColor)
                             .border(
                                 width = 1.dp,
-                                color = if (isSuccessUnlocked) ProfitGreen else MaterialTheme.colorScheme.outline,
+                                color = if (isSuccessUnlocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                                 shape = CircleShape
                             )
                     )

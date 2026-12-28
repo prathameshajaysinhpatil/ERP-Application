@@ -74,6 +74,8 @@ import com.example.balaji_earthmovers.ui.theme.ExpenseRed
 import com.example.balaji_earthmovers.ui.theme.ProfitGreen
 import com.example.balaji_earthmovers.ui.util.LocalStrings
 import com.example.balaji_earthmovers.ui.util.DatePickerField
+import com.example.balaji_earthmovers.ui.util.DropdownOption
+import com.example.balaji_earthmovers.ui.util.ProfessionalDropdownField
 import com.example.balaji_earthmovers.ui.viewmodel.BalajiViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -83,10 +85,11 @@ import java.util.Locale
 @Composable
 fun LedgerScreen(
     viewModel: BalajiViewModel,
-    onBack: (() -> Unit)? = null
+    onBack: (() -> Unit)? = null,
+    initialTab: Int = 0
 ) {
     val strings = LocalStrings.current
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab) }
     var showExpenseDialog by remember { mutableStateOf(false) }
     var showPaymentDialog by remember { mutableStateOf(false) }
 
@@ -667,35 +670,17 @@ fun EditExpenseDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                ExposedDropdownMenuBox(
-                    expanded = typeExpanded,
-                    onExpandedChange = { typeExpanded = it }
-                ) {
-                    OutlinedTextField(
-                        value = expenseType.name,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Expense Type *") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeExpanded) },
-                        modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth()
-                    )
-                    ExposedDropdownMenu(
-                        expanded = typeExpanded,
-                        onDismissRequest = { typeExpanded = false }
-                    ) {
-                        ExpenseType.values().forEach { type ->
-                            DropdownMenuItem(
-                                text = { Text(type.name) },
-                                onClick = {
-                                    expenseType = type
-                                    typeExpanded = false
-                                }
-                            )
-                        }
-                    }
+                val editExpenseTypeOptions = remember {
+                    ExpenseType.entries.map { DropdownOption(value = it, label = it.name) }
                 }
+                ProfessionalDropdownField(
+                    label = "Expense Type *",
+                    options = editExpenseTypeOptions,
+                    selectedValue = expenseType,
+                    searchable = false,
+                    onOptionSelected = { expenseType = it },
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 OutlinedTextField(
                     value = amount,
@@ -786,35 +771,17 @@ fun EditIncomeDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                ExposedDropdownMenuBox(
-                    expanded = modeExpanded,
-                    onExpandedChange = { modeExpanded = it }
-                ) {
-                    OutlinedTextField(
-                        value = paymentMode.name,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Payment Mode") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = modeExpanded) },
-                        modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth()
-                    )
-                    ExposedDropdownMenu(
-                        expanded = modeExpanded,
-                        onDismissRequest = { modeExpanded = false }
-                    ) {
-                        PaymentMode.values().forEach { mode ->
-                            DropdownMenuItem(
-                                text = { Text(mode.name) },
-                                onClick = {
-                                    paymentMode = mode
-                                    modeExpanded = false
-                                }
-                            )
-                        }
-                    }
+                val editPaymentModeOptions = remember {
+                    PaymentMode.entries.map { DropdownOption(value = it, label = it.name) }
                 }
+                ProfessionalDropdownField(
+                    label = "Payment Mode",
+                    options = editPaymentModeOptions,
+                    selectedValue = paymentMode,
+                    searchable = false,
+                    onOptionSelected = { paymentMode = it },
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 OutlinedTextField(
                     value = transactionRef,
@@ -900,35 +867,19 @@ fun AddExpenseDialog(
                 )
 
                 // Expense Type Dropdown
-                ExposedDropdownMenuBox(
-                    expanded = typeExpanded,
-                    onExpandedChange = { typeExpanded = it }
-                ) {
-                    OutlinedTextField(
-                        value = formState.expenseType.name,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Expense Type *") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeExpanded) },
-                        modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth()
-                    )
-                    ExposedDropdownMenu(
-                        expanded = typeExpanded,
-                        onDismissRequest = { typeExpanded = false }
-                    ) {
-                        ExpenseType.values().forEach { type ->
-                            DropdownMenuItem(
-                                text = { Text(type.name) },
-                                onClick = {
-                                    viewModel.updateExpenseForm { s -> s.copy(expenseType = type) }
-                                    typeExpanded = false
-                                }
-                            )
-                        }
-                    }
+                val addExpenseTypeOptions = remember {
+                    ExpenseType.entries.map { DropdownOption(value = it, label = it.name) }
                 }
+                ProfessionalDropdownField(
+                    label = "Expense Type *",
+                    options = addExpenseTypeOptions,
+                    selectedValue = formState.expenseType,
+                    searchable = false,
+                    onOptionSelected = { type ->
+                        viewModel.updateExpenseForm { s -> s.copy(expenseType = type) }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 // Amount
                 OutlinedTextField(
@@ -943,74 +894,54 @@ fun AddExpenseDialog(
 
                 // Conditional Driver Dropdown for SALARY
                 if (formState.expenseType == ExpenseType.SALARY) {
-                    ExposedDropdownMenuBox(
-                        expanded = driverExpanded,
-                        onExpandedChange = { driverExpanded = it }
-                    ) {
-                        val selectedDriver = drivers.find { it.id == formState.linkedDriverId }
-                        OutlinedTextField(
-                            value = selectedDriver?.driverName ?: "",
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Linked Driver (Mandatory for SALARY) *") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = driverExpanded) },
-                            isError = formState.driverError != null,
-                            supportingText = formState.driverError?.let { { Text(it) } },
-                            modifier = Modifier
-                                .menuAnchor()
-                                .fillMaxWidth()
-                        )
-                        ExposedDropdownMenu(
-                            expanded = driverExpanded,
-                            onDismissRequest = { driverExpanded = false }
-                        ) {
-                            drivers.forEach { driver ->
-                                DropdownMenuItem(
-                                    text = { Text("${driver.driverName} (${driver.mobileNumber})") },
-                                    onClick = {
-                                        viewModel.updateExpenseForm { s -> s.copy(linkedDriverId = driver.id, driverError = null) }
-                                        driverExpanded = false
-                                    }
-                                )
-                            }
+                    val driverOptions = remember(drivers) {
+                        drivers.map { d ->
+                            DropdownOption(
+                                value = d.id,
+                                label = d.driverName,
+                                subtitle = d.mobileNumber.ifBlank { null }
+                            )
                         }
                     }
+                    val selectedDriver = drivers.find { it.id == formState.linkedDriverId }
+                    ProfessionalDropdownField(
+                        label = "Linked Driver (Mandatory for SALARY) *",
+                        options = driverOptions,
+                        selectedValue = formState.linkedDriverId,
+                        displayText = selectedDriver?.driverName,
+                        isError = formState.driverError != null,
+                        supportingText = formState.driverError,
+                        onOptionSelected = { driverId ->
+                            viewModel.updateExpenseForm { s -> s.copy(linkedDriverId = driverId, driverError = null) }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
 
                 // Conditional Vehicle Dropdown for FUEL / MAINTENANCE
                 if (formState.expenseType == ExpenseType.FUEL || formState.expenseType == ExpenseType.MAINTENANCE) {
-                    ExposedDropdownMenuBox(
-                        expanded = vehicleExpanded,
-                        onExpandedChange = { vehicleExpanded = it }
-                    ) {
-                        val selectedVehicle = vehicles.find { it.id == formState.linkedVehicleId }
-                        OutlinedTextField(
-                            value = selectedVehicle?.let { "${it.vehicleName} (${it.vehicleNumber})" } ?: "",
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Linked Vehicle (Mandatory for ${formState.expenseType.name}) *") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = vehicleExpanded) },
-                            isError = formState.vehicleError != null,
-                            supportingText = formState.vehicleError?.let { { Text(it) } },
-                            modifier = Modifier
-                                .menuAnchor()
-                                .fillMaxWidth()
-                        )
-                        ExposedDropdownMenu(
-                            expanded = vehicleExpanded,
-                            onDismissRequest = { vehicleExpanded = false }
-                        ) {
-                            vehicles.forEach { vehicle ->
-                                DropdownMenuItem(
-                                    text = { Text("${vehicle.vehicleName} (${vehicle.vehicleNumber})") },
-                                    onClick = {
-                                        viewModel.updateExpenseForm { s -> s.copy(linkedVehicleId = vehicle.id, vehicleError = null) }
-                                        vehicleExpanded = false
-                                    }
-                                )
-                            }
+                    val vehicleOptions = remember(vehicles) {
+                        vehicles.map { v ->
+                            DropdownOption(
+                                value = v.id,
+                                label = v.vehicleName,
+                                subtitle = v.vehicleNumber
+                            )
                         }
                     }
+                    val selectedVehicle = vehicles.find { it.id == formState.linkedVehicleId }
+                    ProfessionalDropdownField(
+                        label = "Linked Vehicle (Mandatory for ${formState.expenseType.name}) *",
+                        options = vehicleOptions,
+                        selectedValue = formState.linkedVehicleId,
+                        displayText = selectedVehicle?.let { "${it.vehicleName} (${it.vehicleNumber})" },
+                        isError = formState.vehicleError != null,
+                        supportingText = formState.vehicleError,
+                        onOptionSelected = { vehicleId ->
+                            viewModel.updateExpenseForm { s -> s.copy(linkedVehicleId = vehicleId, vehicleError = null) }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
 
                 // Description (Mandatory when type is OTHER)
@@ -1081,36 +1012,27 @@ fun AddIncomePaymentDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                ExposedDropdownMenuBox(
-                    expanded = customerExpanded,
-                    onExpandedChange = { customerExpanded = it }
-                ) {
-                    val selected = customers.find { it.id == formState.customerId }
-                    OutlinedTextField(
-                        value = selected?.let { "${it.name} (Pending: ₹${"%.0f".format(it.pendingBalance)})" } ?: "",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Select Customer *") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = customerExpanded) },
-                        modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth()
-                    )
-                    ExposedDropdownMenu(
-                        expanded = customerExpanded,
-                        onDismissRequest = { customerExpanded = false }
-                    ) {
-                        customers.forEach { cust ->
-                            DropdownMenuItem(
-                                text = { Text("${cust.name} - Pending ₹${"%.0f".format(cust.pendingBalance)}") },
-                                onClick = {
-                                    viewModel.updatePaymentForm { s -> s.copy(customerId = cust.id) }
-                                    customerExpanded = false
-                                }
-                            )
-                        }
+                val customerOptions = remember(customers) {
+                    customers.map { c ->
+                        DropdownOption(
+                            value = c.id,
+                            label = c.name,
+                            subtitle = c.mobileNumber.ifBlank { null },
+                            badge = if (c.pendingBalance > 0) "Due ₹${"%.0f".format(c.pendingBalance)}" else "Settled"
+                        )
                     }
                 }
+                val selected = customers.find { it.id == formState.customerId }
+                ProfessionalDropdownField(
+                    label = "Select Customer *",
+                    options = customerOptions,
+                    selectedValue = formState.customerId.ifBlank { null },
+                    displayText = selected?.let { "${it.name} (Pending: ₹${"%.0f".format(it.pendingBalance)})" },
+                    onOptionSelected = { customerId ->
+                        viewModel.updatePaymentForm { s -> s.copy(customerId = customerId) }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 OutlinedTextField(
                     value = formState.amount,
@@ -1122,35 +1044,19 @@ fun AddIncomePaymentDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                ExposedDropdownMenuBox(
-                    expanded = modeExpanded,
-                    onExpandedChange = { modeExpanded = it }
-                ) {
-                    OutlinedTextField(
-                        value = formState.paymentMode.name,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Payment Mode") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = modeExpanded) },
-                        modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth()
-                    )
-                    ExposedDropdownMenu(
-                        expanded = modeExpanded,
-                        onDismissRequest = { modeExpanded = false }
-                    ) {
-                        PaymentMode.values().forEach { mode ->
-                            DropdownMenuItem(
-                                text = { Text(mode.name) },
-                                onClick = {
-                                    viewModel.updatePaymentForm { s -> s.copy(paymentMode = mode) }
-                                    modeExpanded = false
-                                }
-                            )
-                        }
-                    }
+                val addPaymentModeOptions = remember {
+                    PaymentMode.entries.map { DropdownOption(value = it, label = it.name) }
                 }
+                ProfessionalDropdownField(
+                    label = "Payment Mode",
+                    options = addPaymentModeOptions,
+                    selectedValue = formState.paymentMode,
+                    searchable = false,
+                    onOptionSelected = { mode ->
+                        viewModel.updatePaymentForm { s -> s.copy(paymentMode = mode) }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 OutlinedTextField(
                     value = formState.transactionRef,

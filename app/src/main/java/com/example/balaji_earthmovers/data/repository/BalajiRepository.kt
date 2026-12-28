@@ -213,13 +213,15 @@ class BalajiRepository(private val database: AppDatabase) {
         work: WorkEntity,
         initialPaidAmount: Double = 0.0,
         paymentMode: PaymentMode = PaymentMode.CASH,
-        referenceId: String = ""
+        referenceId: String = "",
+        newCustomer: CustomerEntity? = null
     ) {
         workDao.createWorkEntryWithAtomicUpdates(
             work = work,
             initialPaidAmount = initialPaidAmount,
             paymentMode = paymentMode,
-            referenceId = referenceId
+            referenceId = referenceId,
+            newCustomer = newCustomer
         )
     }
 

@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import com.example.balaji_earthmovers.data.local.entity.CustomerEntity
 import com.example.balaji_earthmovers.data.local.entity.IncomeEntity
 import com.example.balaji_earthmovers.data.local.entity.PaymentMode
 import com.example.balaji_earthmovers.data.local.entity.WorkEntity
@@ -45,6 +46,9 @@ abstract class WorkDao {
 
     @Query("SELECT * FROM incomes WHERE workId = :workId AND deletedAt IS NULL")
     abstract suspend fun getIncomesForWork(workId: String): List<IncomeEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertCustomer(customer: CustomerEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun insertWork(work: WorkEntity)
@@ -94,8 +98,12 @@ abstract class WorkDao {
         work: WorkEntity,
         initialPaidAmount: Double = 0.0,
         paymentMode: PaymentMode = PaymentMode.CASH,
-        referenceId: String = ""
+        referenceId: String = "",
+        newCustomer: CustomerEntity? = null
     ) {
+        if (newCustomer != null) {
+            insertCustomer(newCustomer)
+        }
         insertWork(work)
         if (work.totalTimeHours > 0) {
             incrementVehicleWorkedHours(work.vehicleId, work.totalTimeHours)
